@@ -1,6 +1,6 @@
 // Service worker : permet l'utilisation hors connexion.
 // Réseau d'abord (pour recevoir les mises à jour), cache en secours.
-const V = 'cadence-v2';
+const V = 'cadence-v3';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(
