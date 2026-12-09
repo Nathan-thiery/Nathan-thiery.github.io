@@ -4,54 +4,19 @@
    Données stockées localement (localStorage), sauvegarde JSON possible.
    ===================================================================== */
 
+import { KEY, TYPES, TYPE_HELP, PR_DIST, FEEL, ST, PAL, PAGES, DOW, DOWL, MONTHS, MS, EXM } from './config.js';
+import { pad, esc, uid, cap, nf, fmtClock, fmtDur, fmtPace, ink } from './utils/format.js';
+import { fmt, parse, addDays, today, dow, startOfWeek, dn, longDate, shortDate, shiftAnchor, makeBuckets, genDates } from './utils/date.js';
+import { parseNum, parseInt0, parseDur } from './utils/parse.js';
+import { norm, parseStrava } from './utils/strava.js';
+import { yScale } from './utils/chart.js';
+
 // ---------- Utilitaires ----------
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
-const pad = n => String(n).padStart(2, '0');
-const fmt = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
-const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return fmt(d); };
-const today = () => fmt(new Date());
-const dow = s => (parse(s).getDay() + 6) % 7;          // 0 = lundi
-const startOfWeek = s => addDays(s, -dow(s));
-const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-const DOW = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
-const DOWL = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
-const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
-const MS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
-const longDate = s => { const d = parse(s); return `${DOWL[dow(s)]} ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`; };
-const shortDate = s => { const d = parse(s); return `${d.getDate()} ${MS[d.getMonth()]}`; };
-const nf = n => Number(n).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
-const parseNum = v => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) || n < 0 ? null : n; };
 const val = (root, n) => { const e = root.querySelector(`[name="${n}"]`); return e ? e.value : ''; };
-const parseInt0 = v => { const s = String(v).trim(); if (!/^\d+$/.test(s)) return null; const n = parseInt(s, 10); return n > 0 ? n : null; };
-// Durées : « 1:23:45 », « 45:10 » (min:s) ou un nombre seul = minutes. Résultat en secondes.
-function parseDur(v) {
-  const s = String(v).trim().replace(',', '.'); if (!s) return null;
-  const p = s.split(':');
-  if (p.length > 3 || p.some(x => x.trim() === '' || isNaN(Number(x)) || Number(x) < 0)) return NaN;
-  if (p.length === 1) return Math.round(Number(p[0]) * 60) || null;
-  const n = p.map(Number), sec = p.length === 3 ? n[0] * 3600 + n[1] * 60 + n[2] : n[0] * 60 + n[1];
-  return sec > 0 ? Math.round(sec) : null;
-}
-const fmtClock = t => { t = Math.round(t); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`; };
-const fmtDur = t => { t = Math.round(t / 60); const h = Math.floor(t / 60), m = t % 60; return h ? `${h} h ${pad(m)}` : `${m} min`; };
-const fmtPace = (km, t) => { if (!km || !t) return ''; const p = Math.round(t / km); return `${Math.floor(p / 60)}:${pad(p % 60)}`; };
 const exoKg = e => (e.k != null && e.r != null) ? (e.s || 1) * e.r * e.k : 0;
-function ink(hex) { const n = parseInt(hex.slice(1), 16); const r = n >> 16, g = (n >> 8) & 255, b = n & 255; return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#10131a' : '#ffffff'; }
 
-// ---------- Constantes ----------
-const TYPES = { distance: 'Km / distance', perf: 'Perf / exos', qty: 'Quantité', other: 'Autre' };
-const TYPE_HELP = { distance: 'Km, temps réalisé, dénivelé + et − à la validation', perf: 'Exercices : nom, séries, répétitions et charge (kg)', qty: 'Un nombre entier positif (ex. 150 sauts à la corde)', other: 'Notes libres à la validation' };
-const PR_DIST = [5, 10, 20, 30, 40];
-const FEEL = [['😫', 'Très dur'], ['😕', 'Difficile'], ['😐', 'Correct'], ['🙂', 'Bien'], ['😄', 'Excellent']];
-const ST = { done: 'Réalisée', missed: 'Non réalisée', todo: 'À faire' };
-const PAL = ['#FF3B30', '#FF8A00', '#FFD400', '#00C853', '#00A99D', '#0091FF', '#3D5AFE', '#8E44FF', '#E91E8C', '#FF6F91', '#8D6E63', '#607D8B'];
-
-// ---------- Données ----------
-const KEY = 'cadence.v1';
 function load() {
   try { const r = JSON.parse(localStorage.getItem(KEY)); if (r && Array.isArray(r.sessions) && Array.isArray(r.activities)) { r.series = r.series || []; return r; } } catch (e) {}
   return { v: 1, activities: [], sessions: [], series: [] };
@@ -75,14 +40,7 @@ function byDate() {
 }
 function cleanSeries() { const alive = new Set(db.sessions.map(s => s.seriesId).filter(Boolean)); db.series = db.series.filter(x => alive.has(x.id)); }
 function freeColor() { const used = new Set(db.activities.map(a => a.color)); return PAL.find(c => !used.has(c)) || PAL[Math.floor(Math.random() * PAL.length)]; }
-function genDates(start, days, endStr) {
-  const out = [];
-  for (let d = start; d <= endStr && out.length < 400; d = addDays(d, 1)) if (days.includes(dow(d))) out.push(d);
-  return out;
-}
 
-// ---------- État de l’interface ----------
-const PAGES = { stats: 'Stats', curves: 'Courbes', today: 'Jour', plan: 'Planifier', calendar: 'Calendrier', pr: 'PR' };
 const t0 = new Date();
 const ui = {
   page: 'stats',
@@ -226,10 +184,6 @@ function sessionCard(s, ctx) {
     <div class="btns">${actions}</div></article>`;
 }
 
-// =====================================================================
-// PÉRIODES (partagées par Stats et Courbes)
-// =====================================================================
-const dn = s => Math.round(parse(s).getTime() / 864e5);
 function periodRange(unit, anchor) {
   const d = parse(anchor), y = d.getFullYear(), m = d.getMonth();
   if (unit === 'week') { const s = startOfWeek(anchor); return [s, addDays(s, 6)]; }
@@ -239,14 +193,6 @@ function periodRange(unit, anchor) {
   const ds = db.sessions.map(s => s.date).sort();
   return ds.length ? [ds[0], ds[ds.length - 1]] : [today(), today()];
 }
-function shiftAnchor(unit, anchor, dir) {
-  const d = parse(anchor);
-  if (unit === 'week') return addDays(anchor, 7 * dir);
-  if (unit === 'month') return fmt(new Date(d.getFullYear(), d.getMonth() + dir, 1));
-  if (unit === 'quarter') return fmt(new Date(d.getFullYear(), d.getMonth() + 3 * dir, 1));
-  if (unit === 'year') return fmt(new Date(d.getFullYear() + dir, 0, 1));
-  return anchor;
-}
 function periodLabel(unit, anchor) {
   const d = parse(anchor), [s, e] = periodRange(unit, anchor);
   if (unit === 'week') return `${shortDate(s)} – ${shortDate(e)}`;
@@ -254,18 +200,6 @@ function periodLabel(unit, anchor) {
   if (unit === 'quarter') return `T${Math.floor(d.getMonth() / 3) + 1} ${d.getFullYear()}`;
   if (unit === 'year') return String(d.getFullYear());
   return 'Tout l’historique';
-}
-function makeBuckets(rs, re, unit) {
-  const out = [];
-  if (unit === 'week') {
-    for (let d = rs; d <= re; d = addDays(d, 1)) out.push({ s: d, e: d, label: `${DOW[dow(d)].toLowerCase()} ${parse(d).getDate()}` });
-  } else {
-    for (let w = startOfWeek(rs); w <= re; w = addDays(w, 7)) {
-      const s = w < rs ? rs : w, e = addDays(w, 6) > re ? re : addDays(w, 6);
-      out.push({ s, e, label: shortDate(s) });
-    }
-  }
-  return out;
 }
 function periodBar() {
   const { unit, anchor } = ui.per;
@@ -419,15 +353,6 @@ function pageStats() {
 // MOTEUR DE COURBES
 // =====================================================================
 const chartStore = {};
-function niceStep(raw) { const p = Math.pow(10, Math.floor(Math.log10(raw))); return [1, 2, 2.5, 5, 10].map(k => k * p).find(k => k >= raw - 1e-9) || 10 * p; }
-function yScale(vals, zero, fixed) {
-  if (fixed) return { min: fixed[0], max: fixed[1], step: 1 };
-  let lo = Math.min(...vals), hi = Math.max(...vals);
-  if (zero) { lo = 0; if (hi <= 0) return { min: 0, max: 4, step: 1 }; }
-  else { const pad = (hi - lo) * .15 || Math.max(1, Math.abs(hi) * .1); lo -= pad; hi += pad; }
-  const step = niceStep((hi - lo) / 4), min = zero ? 0 : Math.floor(lo / step) * step;
-  return { min, max: Math.ceil(hi / step - 1e-9) * step, step };
-}
 // o : { rs, re, series:[{name,color,dashed,pts:[{d,v}]}], fmt, zero, fixed, label }
 function lineChart(id, o) {
   const series = o.series.filter(s => s.pts.length);
@@ -579,7 +504,6 @@ function exoIndex() {
   }));
   return m;
 }
-const EXM = { max: 'Charge max', vol: 'Volume', rm: '1RM estimé' };
 const CH = [
   ['km', p => `Kilomètres par ${p}`], ['pace', () => 'Allure par sortie'], ['load', () => 'Progression des charges'], ['vol', p => `Volume soulevé par ${p}`],
   ['dplus', p => `Dénivelé + par ${p}`], ['feel', () => 'Ressenti moyen'], ['rose', () => 'Jours d’entraînement'], ['dist', () => 'Séances réalisées']
@@ -1095,62 +1019,6 @@ function pagePR() {
   return pageHead('Records personnels', 'Tes meilleures performances à ce jour') + body;
 }
 
-// =====================================================================
-// Import Strava (activities.csv de l’export de données Strava)
-// =====================================================================
-function parseCSV(text) {
-  text = text.replace(/^﻿/, '');
-  const first = text.slice(0, text.indexOf('\n') >= 0 ? text.indexOf('\n') : text.length);
-  const sep = (first.match(/;/g) || []).length > (first.match(/,/g) || []).length ? ';' : ',';
-  const rows = []; let row = [], cur = '', q = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
-    else if (c === '"') q = true;
-    else if (c === sep) { row.push(cur); cur = ''; }
-    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); cur = ''; if (row.some(x => x !== '')) rows.push(row); row = []; }
-    else cur += c;
-  }
-  row.push(cur); if (row.some(x => x !== '')) rows.push(row);
-  return rows;
-}
-const norm = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[’`]/g, "'").trim();
-const MON = { jan: 0, janv: 0, feb: 1, fev: 1, febr: 1, mar: 2, mars: 2, apr: 3, avr: 3, may: 4, mai: 4, jun: 5, juin: 5, jul: 6, juil: 6, juillet: 6, aug: 7, aou: 7, sep: 8, sept: 8, oct: 9, nov: 10, dec: 11 };
-function stravaDate(v) {
-  const s = norm(v), iso = s.match(/(\d{4})-(\d{2})-(\d{2})/);
-  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
-  const year = (s.match(/\b(\d{4})\b/) || [])[1];
-  const word = (s.match(/[a-z]+/g) || []).map(w => w.replace(/\.$/, '')).find(w => MON[w] != null || MON[w.slice(0, 3)] != null);
-  const day = (s.match(/\b(\d{1,2})\b/) || [])[1];
-  if (!year || !word || !day) return null;
-  const m = MON[word] != null ? MON[word] : MON[word.slice(0, 3)];
-  return `${year}-${pad(m + 1)}-${pad(+day)}`;
-}
-const sNum = v => { const n = parseFloat(String(v).replace(/\s/g, '').replace(',', '.')); return isNaN(n) ? null : n; };
-function parseStrava(text) {
-  const rows = parseCSV(text); if (rows.length < 2) throw new Error('vide');
-  const H = rows[0].map(norm), all = re => H.map((h, i) => re.test(h) ? i : -1).filter(i => i >= 0);
-  const one = re => all(re)[0];
-  const iDate = one(/^(activity date|date de l'activite)$/), iType = one(/^(activity type|type d'activite)$/), iName = one(/^(activity name|nom de l'activite)$/);
-  const iId = one(/^(activity id|id de l'activite|identifiant de l'activite)$/);
-  const iDist = all(/^distance$/), iMov = all(/^(moving time|duree de deplacement|temps de deplacement|temps en mouvement)$/), iEla = all(/^(elapsed time|temps ecoule|duree ecoulee)$/);
-  const iUp = all(/^(elevation gain|denivele positif)$/), iDn = all(/^(elevation loss|denivele negatif)$/);
-  if (iDate == null || iType == null || !iDist.length) throw new Error('colonnes');
-  const pick = (r, idx) => { for (const i of idx) { const n = sNum(r[i] ?? ''); if (n != null) return n; } return null; };
-  const out = []; let total = 0;
-  rows.slice(1).forEach(r => {
-    total++;
-    const t = norm(r[iType] || '');
-    if (!/\brun\b|course|trail|running/.test(t) || /velo|bike|ride|cycl/.test(t)) return;
-    const date = stravaDate(r[iDate] || ''); if (!date) return;
-    let km = null;
-    for (let k = iDist.length - 1; k >= 0; k--) { const n = sNum(r[iDist[k]] ?? ''); if (n != null) { km = (iDist.length > 1 && k > 0) || n > 1000 ? n / 1000 : n; break; } }
-    if (!km || km <= 0) return;
-    const time = pick(r, iMov) || pick(r, iEla);
-    out.push({ key: iId != null && r[iId] ? 'strava:' + r[iId].trim() : `strava:${date}:${km.toFixed(3)}`, date, name: iName != null ? (r[iName] || '').trim() : '', km: Math.round(km * 1000) / 1000, time: time ? Math.round(time) : null, dplus: pick(r, iUp), dminus: pick(r, iDn) });
-  });
-  return { runs: out, total };
-}
 let stravaPending = null;
 function stravaModal() {
   return {
@@ -1460,7 +1328,6 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && ui.lastToday !== today()) render(); });
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; });
-
 
 // ---------- Démarrage ----------
 (function init() {
