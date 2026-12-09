@@ -1,0 +1,70 @@
+// domain/stats.js — Calculs métier sur les séances : statistiques de période, régularité, résumés, index des exercices.
+import { act, db, status, typeOf } from '../state.js';
+import { addDays, dn, dow, startOfWeek, today } from '../utils/date.js';
+import { fmtClock, fmtPace, nf } from '../utils/format.js';
+
+export function pstats(rs, re) {
+  const ss = db.sessions.filter(s => s.date >= rs && s.date <= re);
+  const o = { n: ss.length, done: 0, missed: 0, todo: 0, km: 0, time: 0, dplus: 0, kg: 0, pk: 0, pt: 0, fs: 0, fn: 0, byAct: new Map() };
+  ss.forEach(s => {
+    o[status(s)]++;
+    if (!s.done) return;
+    o.byAct.set(s.actId, (o.byAct.get(s.actId) || 0) + 1);
+    const r = s.result || {}, ty = typeOf(s.actId);
+    if (r.feeling) { o.fs += r.feeling; o.fn++; }
+    if (ty === 'distance') { o.km += r.km || 0; o.time += r.time || 0; o.dplus += r.dplus || 0; if (r.km && r.time) { o.pk += r.km; o.pt += r.time; } }
+    if (ty === 'perf') (r.exos || []).forEach(e => { o.kg += exoKg(e); });
+  });
+  return o;
+}
+
+export function streak() {
+  const wk = new Set(db.sessions.filter(s => s.done).map(s => startOfWeek(s.date)));
+  let cur = 0, w = startOfWeek(today());
+  if (!wk.has(w)) w = addDays(w, -7);
+  while (wk.has(w)) { cur++; w = addDays(w, -7); }
+  let best = 0, run = 0, prev = null;
+  [...wk].sort().forEach(x => { run = prev && addDays(prev, 7) === x ? run + 1 : 1; best = Math.max(best, run); prev = x; });
+  return { cur, best, wk };
+}
+
+export const rateOf = c => { const p = c.done + c.missed; return p ? c.done / p : null; };
+
+export const sessSummary = s => {
+  const r = s.result || {}, ty = typeOf(s.actId);
+  if (ty === 'distance') return [r.km != null ? nf(r.km) + ' km' : '', r.time ? fmtClock(r.time) : '', r.km && r.time ? fmtPace(r.km, r.time) + ' /km' : ''].filter(Boolean).join(' · ') || 'Séance validée';
+  if (ty === 'perf') { const n = (r.exos || []).length, kg = (r.exos || []).reduce((t, e) => t + exoKg(e), 0); return n ? `${n} exercice${n > 1 ? 's' : ''}${kg ? ' · ' + nf(Math.round(kg)) + ' kg' : ''}` : 'Séance validée'; }
+  if (ty === 'qty') return r.qty != null ? nf(r.qty) : 'Séance validée';
+  return r.note ? r.note.slice(0, 40) : 'Séance validée';
+};
+
+export function weekdayCounts(ss) {
+  const cnt = Array.from({ length: 7 }, () => new Map());
+  ss.filter(s => s.done).forEach(s => { const m = cnt[dow(s.date)]; m.set(s.actId, (m.get(s.actId) || 0) + 1); });
+  return cnt.map(m => [...m].map(([id, v]) => ({ color: act(id).color, name: act(id).name, v })));
+}
+
+export function exoIndex() {
+  const m = new Map();
+  db.sessions.filter(s => s.done && s.result && typeOf(s.actId) === 'perf').forEach(s => (s.result.exos || []).forEach(e => {
+    if (!e.n || !(e.k > 0)) return;
+    const k = e.n.trim().toLowerCase();
+    if (!m.has(k)) m.set(k, { name: e.n.trim(), rows: [] });
+    m.get(k).rows.push({ date: s.date, e, actId: s.actId });
+  }));
+  return m;
+}
+
+export function bucketPts(buckets, list, fn, cumul, skipFuture) {
+  const td = today(), pts = []; let acc = 0;
+  buckets.forEach(b => {
+    const v = list.filter(s => s.date >= b.s && s.date <= b.e).reduce((t, s) => t + fn(s), 0);
+    acc += v;
+    if (!(skipFuture && b.s > td)) pts.push({ d: b.s, v: cumul ? acc : v });
+  });
+  return pts;
+}
+
+export function avgGap(dates) { const ds = [...new Set(dates)].sort(); if (ds.length < 2) return null; return (dn(ds[ds.length - 1]) - dn(ds[0])) / (ds.length - 1); }
+
+export const exoKg = e => (e.k != null && e.r != null) ? (e.s || 1) * e.r * e.k : 0;

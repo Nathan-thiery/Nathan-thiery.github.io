@@ -11,78 +11,19 @@ import { parseNum, parseInt0, parseDur } from './utils/parse.js';
 import { norm, parseStrava } from './utils/strava.js';
 import { yScale } from './utils/chart.js';
 import { db, setDb, ui, save, onSaveError, getS, getA, act, status, typeOf, sortedSessions, byDate, cleanSeries, freeColor } from './state.js';
-
-// ---------- Utilitaires ----------
-const $ = (s, r = document) => r.querySelector(s);
-const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const val = (root, n) => { const e = root.querySelector(`[name="${n}"]`); return e ? e.value : ''; };
-const exoKg = e => (e.k != null && e.r != null) ? (e.s || 1) * e.r * e.k : 0;
+import { periodRange, periodLabel, prevRange } from './domain/period.js';
+import { pstats, streak, rateOf, sessSummary, weekdayCounts, exoIndex, bucketPts, avgGap, exoKg } from './domain/stats.js';
+import { nodata, fm, KP, TBL, TR, SEC, goBtn, shortY, gapTxt } from './ui/blocks.js';
+import { sessionCard, chipHtml, prCard, actRow, delta } from './ui/cards.js';
+import { $, $$, val, showErr, sheetOf } from './ui/dom.js';
+import { IC, chevL, chevR, calIc } from './ui/icons.js';
+import { modals, openModal, closeModal, renderModals, confirmModal, toast, bindHistory } from './ui/modal.js';
+import { sparkBars, miniLine, ringSvg, radarSvg, heatSvg, roseSvg } from './ui/svg.js';
 
 onSaveError(() => toast('Sauvegarde impossible : le stockage du navigateur est bloqué ou plein.'));
 let deferredInstall = null;
 
-// ---------- Icônes ----------
-const IC = {
-  stats: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8"/><rect x="13" y="3" width="8" height="8"/><rect x="3" y="13" width="8" height="8"/><rect x="13" y="13" width="8" height="8"/></svg>',
-  curves: '<svg viewBox="0 0 24 24"><path d="M3 3v18h18M6 16l4-5 4 3 6-8"/></svg>',
-  today: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18"/><path d="m7 12.5 3.5 3.5L17 8"/></svg>',
-  plan: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18"/><path d="M12 7v10M7 12h10"/></svg>',
-  calendar: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
-  pr: '<svg viewBox="0 0 24 24"><path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H3v2a4 4 0 0 0 4 4M17 6h4v2a4 4 0 0 1-4 4M12 15v3M7 21h10M9 18h6"/></svg>',
-  check: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m7 12.5 3.5 3.5L17 8.5"/></svg>',
-  route: '<svg viewBox="0 0 24 24"><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M7 19h8a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h8"/></svg>',
-  clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 8v5l3 2M9 2h6"/></svg>',
-  mountain: '<svg viewBox="0 0 24 24"><path d="M2 20 9 6l4 8 3-4 6 10z"/></svg>',
-  dumbbell: '<svg viewBox="0 0 24 24"><path d="M2 9v6M6 6v12M18 6v12M22 9v6M6 12h12"/></svg>',
-  flame: '<svg viewBox="0 0 24 24"><path d="M12 2c1 5 6 6 6 12a6 6 0 0 1-12 0c0-3 1.500-4.500 3-6 0 2.500 1 3.500 2 3.500C11 8 10.500 5 12 2z"/></svg>',
-  face: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 9v2M16 9v2M7.500 15c2.500 3 6.500 3 9 0"/></svg>',
-  out: '<svg viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></svg>',
-  x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
-  expand: '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>',
-  mark: '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-dasharray="14 4"/><circle cx="16" cy="16" r="5" fill="currentColor"/></svg>',
-  gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.900 4.900l2.100 2.100M17 17l2.100 2.100M4.900 19.100 7 17M17 7l2.100-2.100"/></svg>'
-};
-const chevL = '<svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>';
-const chevR = '<svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>';
-const calIc = IC.calendar;
-
-// ---------- Fenêtres modales (pile + bouton « retour » Android) ----------
-const modals = [];
-let skipPop = 0;
-function openModal(m) { modals.push(m); try { history.pushState({ m: modals.length }, ''); } catch (e) {} renderModals(); }
-function closeModal(n = 1) {
-  if (!modals.length) return;
-  n = Math.min(n, modals.length);
-  modals.length -= n;
-  renderModals();
-  try { skipPop++; history.go(-n); } catch (e) { skipPop--; }
-}
-window.addEventListener('popstate', e => {
-  if (skipPop > 0) { skipPop--; return; }
-  const depth = (e.state && e.state.m) || 0;
-  if (modals.length > depth) { modals.length = depth; renderModals(); }
-});
-function renderModals() {
-  const host = $('#modal');
-  if (!modals.length) { host.innerHTML = ''; document.body.classList.remove('lock'); return; }
-  const m = modals[modals.length - 1];
-  host.innerHTML = `<div class="overlay"><div class="sheet" role="dialog" aria-modal="true" tabindex="-1">${m.build()}</div></div>`;
-  document.body.classList.add('lock');
-  const sheet = $('.sheet', host);
-  if (m.mount) m.mount(sheet);
-  sheet.focus({ preventScroll: true });
-}
-function confirmModal({ title, text, ok = 'Confirmer', danger = false, onOk }) {
-  openModal({
-    build: () => `<div class="mh"><h2>${esc(title)}</h2></div><p>${text}</p>
-      <div class="mfoot"><button class="btn ghost" data-a="close">Annuler</button><button class="btn ${danger ? 'danger' : 'pri'}" data-a="modalOk">${esc(ok)}</button></div>`,
-    onOk
-  });
-}
-function toast(msg) {
-  const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg;
-  $('#toast').replaceChildren(el); setTimeout(() => el.remove(), 2600);
-}
+bindHistory();
 
 // ---------- Navigation / structure ----------
 function renderNav() {
@@ -108,67 +49,6 @@ function afterRender() {
   if (ui.focus) { const el = $(`[data-card="${ui.focus}"]`); ui.focus = ''; if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); } }
 }
 
-// ---------- Blocs partagés ----------
-function resultHtml(s) {
-  const r = s.result; if (!r) return '';
-  const a = act(s.actId), parts = [];
-  if (a.type === 'distance') {
-    if (r.km != null) parts.push(`<div class="rk"><b>${nf(r.km)}</b> km${r.time ? ` · <b style="font-size:20px">${fmtClock(r.time)}</b>${r.km ? ` · ${fmtPace(r.km, r.time)} /km` : ''}` : ''}</div>`);
-    else if (r.time) parts.push(`<div class="rk"><b>${fmtClock(r.time)}</b></div>`);
-    if (r.dplus != null || r.dminus != null) parts.push(`<div class="rk">${r.dplus != null ? `D+ <b style="font-size:18px">${nf(r.dplus)}</b> m` : ''}${r.dplus != null && r.dminus != null ? ' · ' : ''}${r.dminus != null ? `D− <b style="font-size:18px">${nf(r.dminus)}</b> m` : ''}</div>`);
-  }
-  if (a.type === 'qty' && r.qty != null) parts.push(`<div class="rk"><b>${nf(r.qty)}</b></div>`);
-  if (a.type === 'perf' && r.exos && r.exos.length) parts.push(`<ul class="rx">${r.exos.map(e => `<li><span>${esc(e.n)}</span><em>${esc(exoText(e))}</em></li>`).join('')}</ul>`);
-  if (r.feeling) parts.push(`<div>${FEEL[r.feeling - 1][0]} ${FEEL[r.feeling - 1][1]}</div>`);
-  if (r.note) parts.push(`<p class="rn">${esc(r.note)}</p>`);
-  return parts.length ? `<div class="res">${parts.join('')}</div>` : '';
-}
-function exoText(e) {
-  const bits = [];
-  if (e.r != null) bits.push(e.s ? `${e.s} × ${e.r}` : `${e.r} rép.`);
-  else if (e.s) bits.push(`${e.s} séries`);
-  if (e.k != null) bits.push(`${nf(e.k)} kg`);
-  if (e.p) bits.push(e.p);
-  return bits.join(' · ');
-}
-function sessionCard(s, ctx) {
-  const a = act(s.actId), st = status(s);
-  const meta = [TYPES[a.type]];
-  if (a.type === 'distance' && s.km != null) meta.push(`${nf(s.km)} km prévus`);
-  if (s.seriesId) meta.push('Récurrente');
-  let actions = '';
-  if (ctx === 'today') {
-    actions = s.done
-      ? `<button class="btn sm" data-a="validate" data-id="${s.id}">Modifier les données</button><button class="btn sm ghost" data-a="unvalidate" data-id="${s.id}">Annuler la validation</button><button class="btn sm ghost" data-a="editS" data-id="${s.id}">Modifier la séance</button>`
-      : `<button class="btn pri" data-a="validate" data-id="${s.id}">Valider la séance</button><button class="btn ghost" data-a="editS" data-id="${s.id}">Modifier</button>`;
-  } else {
-    actions = `<button class="btn sm" data-a="editS" data-id="${s.id}">Modifier</button>`;
-  }
-  return `<article class="scard st-${st}" style="--c:${a.color}">
-    <div class="scard-top"><h3>${a.id ? `<button class="lnk" data-a="detail" data-k="act" data-v="${a.id}">${esc(a.name)}</button>` : esc(a.name)}</h3><span class="tag ${st}">${s.done ? '✔ ' : ''}${ST[st]}</span></div>
-    <div class="smeta">${meta.map(esc).join('<span>·</span>')}</div>
-    ${s.info ? `<div class="sinfo">${esc(s.info)}</div>` : '<div class="mute">Pas de détail pour cette séance.</div>'}
-    ${resultHtml(s)}
-    <div class="btns">${actions}</div></article>`;
-}
-
-function periodRange(unit, anchor) {
-  const d = parse(anchor), y = d.getFullYear(), m = d.getMonth();
-  if (unit === 'week') { const s = startOfWeek(anchor); return [s, addDays(s, 6)]; }
-  if (unit === 'month') return [fmt(new Date(y, m, 1)), fmt(new Date(y, m + 1, 0))];
-  if (unit === 'quarter') { const q = Math.floor(m / 3) * 3; return [fmt(new Date(y, q, 1)), fmt(new Date(y, q + 3, 0))]; }
-  if (unit === 'year') return [`${y}-01-01`, `${y}-12-31`];
-  const ds = db.sessions.map(s => s.date).sort();
-  return ds.length ? [ds[0], ds[ds.length - 1]] : [today(), today()];
-}
-function periodLabel(unit, anchor) {
-  const d = parse(anchor), [s, e] = periodRange(unit, anchor);
-  if (unit === 'week') return `${shortDate(s)} – ${shortDate(e)}`;
-  if (unit === 'month') return `${cap(MONTHS[d.getMonth()])} ${d.getFullYear()}`;
-  if (unit === 'quarter') return `T${Math.floor(d.getMonth() / 3) + 1} ${d.getFullYear()}`;
-  if (unit === 'year') return String(d.getFullYear());
-  return 'Tout l’historique';
-}
 function periodBar() {
   const { unit, anchor } = ui.per;
   const units = [['week', 'Semaine'], ['month', 'Mois'], ['quarter', 'Trimestre'], ['year', 'Année'], ['all', 'Tout']];
@@ -176,103 +56,6 @@ function periodBar() {
   return `<div class="pbar"><div class="seg" role="group" aria-label="Période">${units.map(([k, n]) => `<button data-a="per" data-u="${k}" aria-pressed="${unit === k}">${n}</button>`).join('')}</div>
     ${unit !== 'all' ? `<div class="pnav"><button class="icon-btn" data-a="perNav" data-d="-1" aria-label="Période précédente">${chevL}</button><b>${esc(periodLabel(unit, anchor))}</b><button class="icon-btn" data-a="perNav" data-d="1" aria-label="Période suivante">${chevR}</button></div>${isCur ? '' : '<button class="btn sm" data-a="perToday">Aujourd’hui</button>'}` : ''}</div>`;
 }
-
-// =====================================================================
-// PAGE 1 – STATS (cockpit statique, sans défilement)
-// =====================================================================
-function pstats(rs, re) {
-  const ss = db.sessions.filter(s => s.date >= rs && s.date <= re);
-  const o = { n: ss.length, done: 0, missed: 0, todo: 0, km: 0, time: 0, dplus: 0, kg: 0, pk: 0, pt: 0, fs: 0, fn: 0, byAct: new Map() };
-  ss.forEach(s => {
-    o[status(s)]++;
-    if (!s.done) return;
-    o.byAct.set(s.actId, (o.byAct.get(s.actId) || 0) + 1);
-    const r = s.result || {}, ty = typeOf(s.actId);
-    if (r.feeling) { o.fs += r.feeling; o.fn++; }
-    if (ty === 'distance') { o.km += r.km || 0; o.time += r.time || 0; o.dplus += r.dplus || 0; if (r.km && r.time) { o.pk += r.km; o.pt += r.time; } }
-    if (ty === 'perf') (r.exos || []).forEach(e => { o.kg += exoKg(e); });
-  });
-  return o;
-}
-// Période précédente, tronquée au même point d’avancement si la période courante est en cours.
-function prevRange(unit, anchor) {
-  if (unit === 'all') return null;
-  const [ps, pe] = periodRange(unit, shiftAnchor(unit, anchor, -1)), [cs, ce] = periodRange(unit, anchor), t = today();
-  if (t >= cs && t <= ce) { const e = addDays(ps, dn(t) - dn(cs)); return [ps, e < pe ? e : pe]; }
-  return [ps, pe];
-}
-function delta(cur, prev) {
-  if (prev == null || !(prev > 0)) return '';
-  const p = Math.round((cur - prev) / prev * 100);
-  if (p === 0) return '<em class="dl" title="Identique à la période précédente">= préc.</em>';
-  return `<em class="dl ${p > 0 ? 'up' : 'dn'}" title="Par rapport à la période précédente">${p > 0 ? '↗ +' + p : '↘ −' + Math.abs(p)} %</em>`;
-}
-function streak() {
-  const wk = new Set(db.sessions.filter(s => s.done).map(s => startOfWeek(s.date)));
-  let cur = 0, w = startOfWeek(today());
-  if (!wk.has(w)) w = addDays(w, -7);
-  while (wk.has(w)) { cur++; w = addDays(w, -7); }
-  let best = 0, run = 0, prev = null;
-  [...wk].sort().forEach(x => { run = prev && addDays(prev, 7) === x ? run + 1 : 1; best = Math.max(best, run); prev = x; });
-  return { cur, best, wk };
-}
-const rateOf = c => { const p = c.done + c.missed; return p ? c.done / p : null; };
-
-// ---- Petits dessins ----
-function sparkBars(vals, cls = 'spark') {
-  const n = vals.length, mx = Math.max(0, ...vals);
-  if (!n || !mx) return '';
-  const w = 100, h = 40, gap = n > 20 ? 1 : 2, bw = (w - gap * (n - 1)) / n;
-  return `<svg class="${cls}" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">${vals.map((v, i) => { const hh = Math.max(1.5, v / mx * h); return `<rect x="${(i * (bw + gap)).toFixed(2)}" y="${(h - hh).toFixed(2)}" width="${bw.toFixed(2)}" height="${hh.toFixed(2)}" rx="${Math.min(2, bw / 2).toFixed(2)}" fill="${i === n - 1 ? '#F5B547' : 'rgba(240,84,30,.78)'}"/>`; }).join('')}</svg>`;
-}
-function miniLine(pts, fmtv) {
-  if (!pts.length) return '';
-  const W = 320, H = 100, p = 12, vs = pts.map(q => q.v), lo = Math.min(...vs), hi = Math.max(...vs), rg = (hi - lo) || 1;
-  const X = i => pts.length === 1 ? W / 2 : p + (W - 2 * p) * i / (pts.length - 1), Y = v => H - p - (v - lo) / rg * (H - 2 * p - 10);
-  const d = pts.map((q, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(q.v).toFixed(1)}`).join(' ');
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Évolution"><defs><linearGradient id="mlg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F0541E" stop-opacity=".35"/><stop offset="1" stop-color="#F0541E" stop-opacity="0"/></linearGradient></defs>
-    <path d="${d} L${X(pts.length - 1).toFixed(1)} ${H} L${X(0).toFixed(1)} ${H} Z" fill="url(#mlg)"/><path d="${d}" fill="none" stroke="#F5B547" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
-    ${(pts.length <= 18 ? pts : []).map((q, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(q.v).toFixed(1)}" r="3.5" fill="#1a110d" stroke="#F5B547" stroke-width="2"><title>${esc(shortDate(q.d))} : ${esc(fmtv(q.v))}</title></circle>`).join('')}</svg>`;
-}
-function ringSvg(frac) {
-  const r = 15, C = 2 * Math.PI * r, f = frac == null ? 0 : Math.max(0, Math.min(1, frac));
-  return `<svg class="ring" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="${r}" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="5"/><circle cx="20" cy="20" r="${r}" fill="none" stroke="#F5B547" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(C * f).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 20 20)"/></svg>`;
-}
-function radarSvg(axes) {
-  const W = 420, H = 330, cx = W / 2, cy = 166, R = 108, n = axes.length;
-  const ang = i => -Math.PI / 2 + i * 2 * Math.PI / n, P = (i, r) => [cx + r * Math.cos(ang(i)), cy + r * Math.sin(ang(i))];
-  const poly = (vals, rad = R) => vals.map((v, i) => P(i, rad * Math.max(.04, v)).map(q => q.toFixed(1)).join(',')).join(' ');
-  let g = '<defs><radialGradient id="rg1"><stop offset="0" stop-color="#F5B547" stop-opacity=".15"/><stop offset="1" stop-color="#F5B547" stop-opacity=".5"/></radialGradient><filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
-  for (let k = 1; k <= 4; k++) g += `<polygon points="${poly(axes.map(() => 1), R * k / 4)}" fill="${k === 4 ? 'rgba(255,255,255,.03)' : 'none'}" stroke="rgba(255,255,255,${k === 4 ? .2 : .09})"/>`;
-  axes.forEach((a, i) => { const [x, y] = P(i, R); g += `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,.1)"/>`; });
-  if (axes.some(a => a.p != null)) g += `<polygon class="rpoly" points="${poly(axes.map(a => a.p || 0))}" fill="rgba(240,84,30,.2)" stroke="#F0541E" stroke-width="2" stroke-linejoin="round" filter="url(#glow)"/>`;
-  g += `<polygon class="rpoly" points="${poly(axes.map(a => a.c))}" fill="url(#rg1)" stroke="#F5B547" stroke-width="2.4" stroke-linejoin="round" filter="url(#glow)"/>`;
-  axes.forEach((a, i) => { const [x, y] = P(i, R * Math.max(.04, a.c)); g += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="#1a110d" stroke="#F5B547" stroke-width="2"/>`; });
-  axes.forEach((a, i) => {
-    const [x, y] = P(i, R + 20), c = Math.cos(ang(i)), s = Math.sin(ang(i)), anc = c > .3 ? 'start' : c < -.3 ? 'end' : 'middle';
-    const ty = s > .6 ? y + 8 : s < -.6 ? y - 14 : y - 4;
-    g += `<g class="rl" role="button" tabindex="0" data-a="detail" data-k="${a.k}" aria-label="${esc(a.n)} : détails"><rect x="${(anc === 'start' ? x - 6 : anc === 'end' ? x - 84 : x - 45).toFixed(1)}" y="${(ty - 14).toFixed(1)}" width="90" height="40" fill="transparent"/><text x="${x.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${anc}">${esc(a.n)}</text><text x="${x.toFixed(1)}" y="${(ty + 16).toFixed(1)}" text-anchor="${anc}" style="fill:#F1E9E4;font-size:16px">${esc(a.t)}</text></g>`;
-  });
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Radar des indicateurs de la période">${g}</svg>`;
-}
-function heatSvg() {
-  const WK = 20, cell = 13, gap = 3, step = cell + gap, start = addDays(startOfWeek(today()), -7 * (WK - 1)), td = today();
-  const idx = byDate(); let g = '';
-  for (let w = 0; w < WK; w++) for (let d = 0; d < 7; d++) {
-    const ds = addDays(start, w * 7 + d), list = idx.get(ds) || [], dn_ = list.filter(s => s.done).length, ms = list.some(s => status(s) === 'missed');
-    const fill = dn_ >= 3 ? '#F5B547' : dn_ === 2 ? '#F0541E' : dn_ === 1 ? '#8c3416' : 'rgba(255,255,255,.07)';
-    const st = !dn_ && ms ? ' stroke="#FF5A5F" stroke-opacity=".7"' : (ds === td ? ' stroke="#fff"' : '');
-    g += `<rect x="${w * step}" y="${d * step}" width="${cell}" height="${cell}" rx="3.5" fill="${fill}"${st} data-a="openDay" data-d="${ds}" ${ds > td ? 'opacity=".45"' : ''}><title>${esc(longDate(ds))} : ${dn_} séance${dn_ > 1 ? 's' : ''} réalisée${dn_ > 1 ? 's' : ''}</title></rect>`;
-  }
-  return `<svg viewBox="0 0 ${WK * step - gap} ${7 * step - gap}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Séances réalisées sur les ${WK} dernières semaines">${g}</svg>`;
-}
-const sessSummary = s => {
-  const r = s.result || {}, ty = typeOf(s.actId);
-  if (ty === 'distance') return [r.km != null ? nf(r.km) + ' km' : '', r.time ? fmtClock(r.time) : '', r.km && r.time ? fmtPace(r.km, r.time) + ' /km' : ''].filter(Boolean).join(' · ') || 'Séance validée';
-  if (ty === 'perf') { const n = (r.exos || []).length, kg = (r.exos || []).reduce((t, e) => t + exoKg(e), 0); return n ? `${n} exercice${n > 1 ? 's' : ''}${kg ? ' · ' + nf(Math.round(kg)) + ' kg' : ''}` : 'Séance validée'; }
-  if (ty === 'qty') return r.qty != null ? nf(r.qty) : 'Séance validée';
-  return r.note ? r.note.slice(0, 40) : 'Séance validée';
-};
 
 function pageStats() {
   const { unit, anchor } = ui.per, [rs, re] = periodRange(unit, anchor), c = pstats(rs, re);
@@ -380,16 +163,6 @@ function bindCharts(root = document) {
     });
   });
 }
-function bucketPts(buckets, list, fn, cumul, skipFuture) {
-  const td = today(), pts = []; let acc = 0;
-  buckets.forEach(b => {
-    const v = list.filter(s => s.date >= b.s && s.date <= b.e).reduce((t, s) => t + fn(s), 0);
-    acc += v;
-    if (!(skipFuture && b.s > td)) pts.push({ d: b.s, v: cumul ? acc : v });
-  });
-  return pts;
-}
-const nodata = msg => `<p class="mute">${msg}</p>`;
 
 // ---- Distribution (barres empilées) ----
 let distCtx = null;
@@ -434,44 +207,6 @@ function bindDist(root = document) {
   svg.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { tip.hidden = true; hov.style.display = 'none'; } });
 }
 
-// ---- Rose des jours (aire polaire) ----
-function roseSvg(cnt) {
-  const W = 340, H = 310, cx = 170, cy = 154, R = 112;
-  const tot = cnt.map(a => a.reduce((t, x) => t + x.v, 0)), mx = Math.max(1, ...tot);
-  const pt = (r, a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
-  let g = '';
-  for (let k = 1; k <= 3; k++) g += `<circle cx="${cx}" cy="${cy}" r="${R * k / 3}" fill="none" stroke="rgba(255,255,255,.09)"/>`;
-  for (let d = 0; d < 7; d++) {
-    const a0 = -Math.PI / 2 + d * 2 * Math.PI / 7 + .03, a1 = -Math.PI / 2 + (d + 1) * 2 * Math.PI / 7 - .03; let c = 0;
-    cnt[d].forEach(it => {
-      const r0 = R * Math.sqrt(c / mx), r1 = R * Math.sqrt((c + it.v) / mx); c += it.v;
-      const p1 = pt(r1, a0), p2 = pt(r1, a1), p3 = pt(Math.max(r0, .01), a1), p4 = pt(Math.max(r0, .01), a0);
-      g += `<path d="M${p1} A${r1} ${r1} 0 0 1 ${p2} L${p3} A${Math.max(r0, .01)} ${Math.max(r0, .01)} 0 0 0 ${p4} Z" fill="${it.color}" fill-opacity=".85" stroke="#140d0a" stroke-width="1.5"><title>${DOWL[d]} · ${esc(it.name)} : ${it.v}</title></path>`;
-    });
-    const [lx, ly] = pt(R + 18, (a0 + a1) / 2);
-    g += `<text x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" text-anchor="middle">${DOW[d]}</text>`;
-  }
-  return `<svg class="rose" viewBox="0 0 ${W} ${H}" role="img" aria-label="Séances réalisées par jour de la semaine">${g}</svg>`;
-}
-function weekdayCounts(ss) {
-  const cnt = Array.from({ length: 7 }, () => new Map());
-  ss.filter(s => s.done).forEach(s => { const m = cnt[dow(s.date)]; m.set(s.actId, (m.get(s.actId) || 0) + 1); });
-  return cnt.map(m => [...m].map(([id, v]) => ({ color: act(id).color, name: act(id).name, v })));
-}
-
-// =====================================================================
-// PAGE 2 – COURBES
-// =====================================================================
-function exoIndex() {
-  const m = new Map();
-  db.sessions.filter(s => s.done && s.result && typeOf(s.actId) === 'perf').forEach(s => (s.result.exos || []).forEach(e => {
-    if (!e.n || !(e.k > 0)) return;
-    const k = e.n.trim().toLowerCase();
-    if (!m.has(k)) m.set(k, { name: e.n.trim(), rows: [] });
-    m.get(k).rows.push({ date: s.date, e, actId: s.actId });
-  }));
-  return m;
-}
 const CH = [
   ['km', p => `Kilomètres par ${p}`], ['pace', () => 'Allure par sortie'], ['load', () => 'Progression des charges'], ['vol', p => `Volume soulevé par ${p}`],
   ['dplus', p => `Dénivelé + par ${p}`], ['feel', () => 'Ressenti moyen'], ['rose', () => 'Jours d’entraînement'], ['dist', () => 'Séances réalisées']
@@ -553,17 +288,6 @@ function pageCurves() {
 // MINI-PAGES FLOTTANTES (détail d’une vignette)
 // =====================================================================
 const PER = () => { const { unit, anchor } = ui.per, [rs, re] = periodRange(unit, anchor); return { unit, anchor, rs, re, ss: db.sessions.filter(s => s.date >= rs && s.date <= re) }; };
-const fm = v => nf(Math.round(v * 10) / 10);
-const KP = rows => `<div class="kps">${rows.map(([l, v, s]) => `<div class="kp"><span>${l}</span><strong>${v}</strong>${s ? `<em>${s}</em>` : ''}</div>`).join('')}</div>`;
-const lk = d => `role="button" tabindex="0" data-a="openDay" data-d="${d}"`;
-const TBL = (cols, head, rows) => `<div class="tbl" style="--cols:${cols}"><div class="tr th">${head.map(h => `<span>${h}</span>`).join('')}</div>${rows.join('')}</div>`;
-const TR = (cells, d) => `<div class="tr ${d ? 'lnkrow' : ''}" ${d ? lk(d) : ''}>${cells.map(c => `<span>${c}</span>`).join('')}</div>`;
-const SEC = (t, b) => `<div class="sec"><h3>${t}</h3>${b}</div>`;
-const goBtn = (label, attrs, cls = '') => `<button class="btn ${cls}" data-a="go" ${attrs}>${label}</button>`;
-const shortY = d => `${shortDate(d)} ${parse(d).getFullYear()}`;
-function avgGap(dates) { const ds = [...new Set(dates)].sort(); if (ds.length < 2) return null; return (dn(ds[ds.length - 1]) - dn(ds[0])) / (ds.length - 1); }
-const gapTxt = g => g == null ? '–' : `${Math.max(1, Math.round(g))} j`;
-const actRow = (id, n, tot, label) => { const a = act(id); return `<div class="arow" style="--c:${a.color}" role="button" tabindex="0" data-a="detail" data-k="act" data-v="${id}"><i class="dot"></i><b>${esc(a.name)}</b><span>${label}</span><div class="meter"><i style="width:${tot ? n / tot * 100 : 0}%"></i></div><span class="go">${IC.out}</span></div>`; };
 
 function detailSpec(k, v) {
   const { unit, anchor, rs, re, ss } = PER(), c = pstats(rs, re), lbl = periodLabel(unit, anchor);
@@ -892,13 +616,6 @@ function delModal(id, fixed) {
   };
 }
 
-// =====================================================================
-// PAGE 4 – CALENDRIER
-// =====================================================================
-function chipHtml(s) {
-  const a = act(s.actId), st = status(s), mark = st === 'done' ? '✔ ' : st === 'missed' ? '✕ ' : '';
-  return `<span class="chip st-${st}" style="--c:${a.color};--ink:${ink(a.color)}" title="${esc(a.name)} – ${ST[st]}">${mark}${esc(a.name)}</span>`;
-}
 function pageCalendar() {
   const { view, y, m } = ui.cal, idx = byDate(), td = today();
   const label = view === 'month' ? `${cap(MONTHS[m])} ${y}` : String(y);
@@ -946,15 +663,6 @@ function addModal(d) {
   };
 }
 
-// =====================================================================
-// PAGE 5 – RECORDS PERSONNELS (PR)
-// Calculés à partir de toutes les séances validées : ils se mettent à jour seuls.
-// Chaque vignette ouvre une mini-page avec le détail.
-// =====================================================================
-function prCard(label, main, sub, detail) {
-  const click = main && detail ? `role="button" tabindex="0" data-a="detail" data-k="pr" data-v="${detail}"` : '';
-  return `<div class="pr ${main ? '' : 'none'}" ${click}>${click ? `<span class="go">${IC.out}</span>` : ''}<span class="pl">${label}</span><strong>${main || '—'}</strong><small>${sub || 'Pas encore de record'}</small></div>`;
-}
 function pagePR() {
   const done = db.sessions.filter(s => s.done && s.result);
   const blocks = [];
@@ -1026,11 +734,6 @@ function settingsModal() {
   };
 }
 
-// =====================================================================
-// Actions (clics)
-// =====================================================================
-function showErr(root, msg) { const e = $('.err', root); if (e) e.textContent = msg; }
-function sheetOf(t) { return t.closest('.sheet') || document; }
 const A = {
   nav: t => { ui.page = t.dataset.p; window.scrollTo(0, 0); render(); },
   close: () => closeModal(1),
