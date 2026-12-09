@@ -1,7 +1,7 @@
 // Service worker : permet l'utilisation hors connexion.
 // Réseau d'abord (pour recevoir les mises à jour), cache en secours.
-const V = 'cadence-v7';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './css/base.css', './css/layout.css', './css/components.css', './js/main.js', './js/config.js', './js/utils/format.js', './js/utils/date.js', './js/utils/parse.js', './js/utils/strava.js', './js/utils/chart.js', './assets/icons/icon-192.png', './assets/icons/icon-512.png', './assets/icons/icon-maskable-512.png'];
+const V = 'cadence-v8';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './css/base.css', './css/layout.css', './css/components.css', './js/main.js', './js/config.js', './js/storage.js', './js/utils/format.js', './js/utils/date.js', './js/utils/parse.js', './js/utils/strava.js', './js/utils/chart.js', './assets/icons/icon-192.png', './assets/icons/icon-512.png', './assets/icons/icon-maskable-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(
   caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())

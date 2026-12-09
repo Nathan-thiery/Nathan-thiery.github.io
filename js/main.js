@@ -4,12 +4,13 @@
    Données stockées localement (localStorage), sauvegarde JSON possible.
    ===================================================================== */
 
-import { KEY, TYPES, TYPE_HELP, PR_DIST, FEEL, ST, PAL, PAGES, DOW, DOWL, MONTHS, MS, EXM } from './config.js';
+import { TYPES, TYPE_HELP, PR_DIST, FEEL, ST, PAL, PAGES, DOW, DOWL, MONTHS, MS, EXM } from './config.js';
 import { pad, esc, uid, cap, nf, fmtClock, fmtDur, fmtPace, ink } from './utils/format.js';
 import { fmt, parse, addDays, today, dow, startOfWeek, dn, longDate, shortDate, shiftAnchor, makeBuckets, genDates } from './utils/date.js';
 import { parseNum, parseInt0, parseDur } from './utils/parse.js';
 import { norm, parseStrava } from './utils/strava.js';
 import { yScale } from './utils/chart.js';
+import { load, save as persist } from './storage.js';
 
 // ---------- Utilitaires ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -17,12 +18,8 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const val = (root, n) => { const e = root.querySelector(`[name="${n}"]`); return e ? e.value : ''; };
 const exoKg = e => (e.k != null && e.r != null) ? (e.s || 1) * e.r * e.k : 0;
 
-function load() {
-  try { const r = JSON.parse(localStorage.getItem(KEY)); if (r && Array.isArray(r.sessions) && Array.isArray(r.activities)) { r.series = r.series || []; return r; } } catch (e) {}
-  return { v: 1, activities: [], sessions: [], series: [] };
-}
 let db = load();
-function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { toast('Sauvegarde impossible : le stockage du navigateur est bloqué ou plein.'); } }
+function save() { if (!persist(db)) toast('Sauvegarde impossible : le stockage du navigateur est bloqué ou plein.'); }
 const getS = id => db.sessions.find(s => s.id === id);
 const getA = id => db.activities.find(a => a.id === id);
 const act = id => getA(id) || { id: '', name: 'Activité supprimée', color: '#9aa7b8', type: 'other' };
