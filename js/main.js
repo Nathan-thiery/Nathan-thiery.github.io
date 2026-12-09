@@ -10,7 +10,7 @@ import { fmt, parse, addDays, today, dow, startOfWeek, dn, longDate, shortDate, 
 import { parseNum, parseInt0, parseDur } from './utils/parse.js';
 import { norm, parseStrava } from './utils/strava.js';
 import { yScale } from './utils/chart.js';
-import { load, save as persist } from './storage.js';
+import { db, setDb, ui, save, onSaveError, getS, getA, act, status, typeOf, sortedSessions, byDate, cleanSeries, freeColor } from './state.js';
 
 // ---------- Utilitaires ----------
 const $ = (s, r = document) => r.querySelector(s);
@@ -18,36 +18,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const val = (root, n) => { const e = root.querySelector(`[name="${n}"]`); return e ? e.value : ''; };
 const exoKg = e => (e.k != null && e.r != null) ? (e.s || 1) * e.r * e.k : 0;
 
-let db = load();
-function save() { if (!persist(db)) toast('Sauvegarde impossible : le stockage du navigateur est bloqué ou plein.'); }
-const getS = id => db.sessions.find(s => s.id === id);
-const getA = id => db.activities.find(a => a.id === id);
-const act = id => getA(id) || { id: '', name: 'Activité supprimée', color: '#9aa7b8', type: 'other' };
-const status = s => s.done ? 'done' : (s.date < today() ? 'missed' : 'todo');
-const typeOf = id => (getA(id) || {}).type;
-function sortedSessions(list) {
-  const order = new Map(db.activities.map((a, i) => [a.id, i]));
-  return list.slice().sort((a, b) => (order.get(a.actId) ?? 99) - (order.get(b.actId) ?? 99));
-}
-function byDate() {
-  const m = new Map();
-  db.sessions.forEach(s => { if (!m.has(s.date)) m.set(s.date, []); m.get(s.date).push(s); });
-  m.forEach((v, k) => m.set(k, sortedSessions(v)));
-  return m;
-}
-function cleanSeries() { const alive = new Set(db.sessions.map(s => s.seriesId).filter(Boolean)); db.series = db.series.filter(x => alive.has(x.id)); }
-function freeColor() { const used = new Set(db.activities.map(a => a.color)); return PAL.find(c => !used.has(c)) || PAL[Math.floor(Math.random() * PAL.length)]; }
-
-const t0 = new Date();
-const ui = {
-  page: 'stats',
-  day: today(), lastToday: today(),
-  per: { unit: 'month', anchor: today() },
-  chart: { cumul: false, planned: false },
-  ex: { key: '', met: 'max' }, focus: '',
-  cal: { view: 'month', y: t0.getFullYear(), m: t0.getMonth() },
-  pd: { actId: '', mode: 'single', days: [0], weeks: 8, endType: 'weeks' }
-};
+onSaveError(() => toast('Sauvegarde impossible : le stockage du navigateur est bloqué ou plein.'));
 let deferredInstall = null;
 
 // ---------- Icônes ----------
@@ -1256,7 +1227,7 @@ const A = {
   wipe: () => confirmModal({
     title: 'Effacer toutes les données ?', danger: true, ok: 'Tout effacer',
     text: 'Toutes les activités et toutes les séances seront supprimées de cet appareil. Pense à exporter une sauvegarde avant.',
-    onOk: () => { db = { v: 1, activities: [], sessions: [], series: [] }; save(); closeModal(2); render(); toast('Données effacées'); }
+    onOk: () => { setDb({ v: 1, activities: [], sessions: [], series: [] }); save(); closeModal(2); render(); toast('Données effacées'); }
   })
 };
 // Changements de champs
@@ -1290,7 +1261,7 @@ const C = {
         confirmModal({
           title: 'Importer cette sauvegarde ?', danger: true, ok: 'Remplacer mes données',
           text: `Le fichier contient ${o.activities.length} activité${o.activities.length > 1 ? 's' : ''} et ${o.sessions.length} séance${o.sessions.length > 1 ? 's' : ''}. Elles <b>remplaceront</b> les données actuelles de cet appareil.`,
-          onOk: () => { db = o; save(); closeModal(2); render(); toast('Sauvegarde importée'); }
+          onOk: () => { setDb(o); save(); closeModal(2); render(); toast('Sauvegarde importée'); }
         });
       } catch (e) { toast('Fichier invalide : ce n’est pas une sauvegarde Cadence.'); }
     };
