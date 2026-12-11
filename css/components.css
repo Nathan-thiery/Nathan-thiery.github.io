@@ -166,6 +166,7 @@ main.static{height:100dvh;overflow:hidden;display:flex;flex-direction:column;pad
 .chartbox,.distbox{position:relative;margin-top:2px}
 .chartbox svg,.distbox svg{width:100%;height:auto;display:block;touch-action:pan-y;overflow:visible}
 .chartbox text,.distbox text{fill:var(--mute);font-size:14px;font-family:var(--font)}
+.chartbox .today-tx,.distbox .today-tx,.barbox .today-tx{fill:#FF4D4F;font-size:11px;letter-spacing:.04em}
 .chartbox path.ln{filter:drop-shadow(0 0 5px var(--c))}
 .tip{position:absolute;top:0;transform:translateX(-50%);background:rgba(24,15,11,.94);border:1px solid rgba(255,160,110,.35);border-radius:14px;padding:8px 11px;font-size:13px;pointer-events:none;white-space:nowrap;z-index:2;box-shadow:0 12px 30px -8px #000}
 .tip b{display:block;margin-bottom:3px;font-weight:500}

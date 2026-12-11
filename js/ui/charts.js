@@ -7,10 +7,23 @@ import { cx } from './curves.js';
 import { openModal } from './modal.js';
 import { $, $$ } from './dom.js';
 import { yScale } from '../utils/chart.js';
-import { addDays, dn, dow, fmt, makeBuckets, parse, shortDate } from '../utils/date.js';
+import { addDays, dn, dow, fmt, makeBuckets, parse, shortDate, today } from '../utils/date.js';
 import { esc } from '../utils/format.js';
 
 export const chartStore = {};
+
+/**
+ * Ligne pointillée rouge marquant la date du jour, uniquement si elle tombe dans la période affichée.
+ *
+ * @param {number} px - Abscisse de la date du jour dans le dessin (ou NaN si hors période).
+ * @param {number} mt - Haut de la zone de tracé.
+ * @param {number} ih - Hauteur de la zone de tracé.
+ * @returns {string} SVG, ou chaîne vide.
+ */
+function todayLine(px, mt, ih) {
+  if (!Number.isFinite(px)) return '';
+  return `<line class="today-ln" x1="${px.toFixed(1)}" x2="${px.toFixed(1)}" y1="${mt}" y2="${mt + ih}" stroke="#FF4D4F" stroke-width="1.6" stroke-dasharray="5 4"/><text class="today-tx" x="${px.toFixed(1)}" y="${mt - 3}" text-anchor="middle" fill="#FF4D4F">aujourd’hui</text>`;
+}
 
 /**
  * Graphique en courbes.
@@ -40,6 +53,8 @@ export function lineChart(id, o) {
     const d = addDays(o.rs, Math.round(span * i / 5)), dt = parse(d);
     g += `<text x="${x(d)}" y="${H - 9}" text-anchor="${i === 0 ? 'start' : i === 5 ? 'end' : 'middle'}">${span > 300 ? `${MS[dt.getMonth()]} ${String(dt.getFullYear()).slice(2)}` : esc(shortDate(d))}</text>`;
   }
+  const t = today();
+  if (span > 0 && t >= o.rs && t <= o.re) g += todayLine(x(t), mt, ih);
   let defs = '';
   series.forEach((s, i) => {
     const dd = s.pts.map((p, j) => `${j ? 'L' : 'M'}${x(p.d).toFixed(1)} ${y(p.v).toFixed(1)}`).join(' '), da = s.dashed ? 'stroke-dasharray="7 6"' : '';
@@ -84,6 +99,23 @@ export function bindCharts(root = document) {
   });
 }
 
+/**
+ * Ligne « aujourd'hui » sur un graphique en barres découpé en tranches.
+ *
+ * @param {Array<{s: string, e: string}>} buckets - Tranches (voir makeBuckets).
+ * @param {number} ml - Marge gauche.
+ * @param {number} slot - Largeur d'une tranche.
+ * @param {number} mt - Haut de la zone de tracé.
+ * @param {number} ih - Hauteur de la zone de tracé.
+ * @returns {string} SVG, ou chaîne vide si aujourd'hui n'est pas dans la période.
+ */
+export function distToday(buckets, ml, slot, mt, ih) {
+  const t = today(), i = buckets.findIndex(b => t >= b.s && t <= b.e);
+  if (i < 0) return '';
+  const b = buckets[i], frac = (dn(t) - dn(b.s) + .5) / (dn(b.e) - dn(b.s) + 1);
+  return todayLine(ml + slot * (i + frac), mt, ih);
+}
+
 let distCtx = null;
 
 /**
@@ -114,6 +146,7 @@ export function buildDist(rs, re, unit, ss) {
     d.items.forEach(it => { const h = it.v / ymax * ih; g += `<rect x="${(cx - bw / 2).toFixed(1)}" y="${(y(acc + it.v) + 1).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, h - 2).toFixed(1)}" fill="${it.color}" rx="3"/>`; acc += it.v; });
     if (i % lab === 0) g += `<text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle">${esc(buckets[i].label)}</text>`;
   });
+  g += distToday(buckets, ml, slot, mt, ih);
   g += `<rect class="hov" x="0" y="${mt}" width="0" height="${ih}" fill="#fff" opacity=".07" rx="6" style="display:none"/>`;
   distCtx = { W, ml, iw, n, slot, data };
   const lg = acts.map(a => `<span><i class="dot" style="--c:${a.color}"></i>${esc(a.name)}</span>`).join('');
