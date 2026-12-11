@@ -1,6 +1,6 @@
 // ui/details.js — Mini-pages de détail ouvertes depuis les vignettes.
 import { DOWL, FEEL, TYPES } from '../config.js';
-import { act, db, getA, status, typeOf, ui } from '../state.js';
+import { act, db, getA, sportOf, status, typeOf, ui } from '../state.js';
 import { periodLabel, periodRange } from '../domain/period.js';
 import { avgGap, exoIndex, exoKg, pstats, sessSummary, streak, weekdayCounts } from '../domain/stats.js';
 import { fm, gapTxt, goBtn, KP, nodata, SEC, shortY, TBL, TR } from './blocks.js';
@@ -35,11 +35,13 @@ function detailSpec(k, v) {
   }
   if (k === 'km') {
     const km = dist.reduce((t, s) => t + (s.result.km || 0), 0), withKm = dist.filter(s => s.result.km), top = withKm.slice().sort((a, b) => b.result.km - a.result.km);
-    const pk = dist.filter(s => s.result.km && s.result.time), pace = pk.length ? fmtPace(pk.reduce((t, s) => t + s.result.km, 0), pk.reduce((t, s) => t + s.result.time, 0)) : '–';
+    const pk = dist.filter(s => s.result.km && s.result.time && sportOf(s.actId) === 'run'), pace = pk.length ? fmtPace(pk.reduce((t, s) => t + s.result.km, 0), pk.reduce((t, s) => t + s.result.time, 0)) : '–';
+    const kmBy = { run: 0, bike: 0 }; dist.forEach(s => { const sp = sportOf(s.actId); if (sp in kmBy) kmBy[sp] += s.result.km || 0; });
+    const both = kmBy.run > 0 && kmBy.bike > 0;
     return { t: 'Kilomètres', s: lbl, ic: 'route',
-      body: KP([['Total', fm(km), 'km parcourus'], ['Sorties', withKm.length], ['Moyenne', withKm.length ? fm(km / withKm.length) : '–', 'km par sortie'], ['Plus longue', top[0] ? fm(top[0].result.km) : '–', 'km'], ['Allure moyenne', pace, '/km'], ['Rythme', fm(km / weeks), 'km par semaine']]) +
+      body: KP([['Total', fm(km), 'km parcourus'], ['Sorties', withKm.length], ['Moyenne', withKm.length ? fm(km / withKm.length) : '–', 'km par sortie'], ['Plus longue', top[0] ? fm(top[0].result.km) : '–', 'km'], ['Allure moyenne', pace, '/km · course'], ['Rythme', fm(km / weeks), 'km par semaine']].concat(both ? [['Course à pied', fm(kmBy.run), 'km'], ['Vélo', fm(kmBy.bike), 'km']] : [])) +
         SEC(`Évolution ${perTxt}`, spark(s => s.km)) +
-        (top.length ? SEC('Plus longues sorties', TBL('1.2fr 1fr 1fr 1fr', ['Date', 'Distance', 'Temps', 'Allure'], top.slice(0, 6).map(s => TR([esc(shortY(s.date)), fm(s.result.km) + ' km', s.result.time ? fmtClock(s.result.time) : '–', s.result.time ? fmtPace(s.result.km, s.result.time) : '–'], s.date)))) : nodata('Aucune sortie chronométrée sur cette période.')),
+        (top.length ? SEC('Plus longues sorties', TBL('1.2fr 1fr 1fr 1fr', ['Date', 'Distance', 'Temps', 'Allure'], top.slice(0, 6).map(s => TR([esc(shortY(s.date)), fm(s.result.km) + ' km', s.result.time ? fmtClock(s.result.time) : '–', s.result.time && sportOf(s.actId) === 'run' ? fmtPace(s.result.km, s.result.time) : '–'], s.date)))) : nodata('Aucune sortie chronométrée sur cette période.')),
       foot: goBtn('Voir la courbe', 'data-p="curves" data-f="km"') + goBtn('Allure', 'data-p="curves" data-f="pace"') };
   }
   if (k === 'time') {
@@ -99,7 +101,7 @@ function detailSpec(k, v) {
     const all = db.sessions.filter(s => s.actId === a.id), alld = all.filter(s => s.done), inP = ss.filter(s => s.actId === a.id), td = today();
     const next = all.filter(s => !s.done && s.date >= td).sort((x, y) => x.date < y.date ? -1 : 1)[0], last = alld.slice().sort((x, y) => x.date < y.date ? 1 : -1)[0];
     const kp = [['Réalisées', inP.filter(s => s.done).length, `sur ${inP.length} prévues · ${lbl}`], ['Au total', alld.length, 'séances validées'], ['Fréquence', gapTxt(avgGap(alld.map(s => s.date))), 'entre deux séances'], ['Dernière', last ? shortDate(last.date) : '–', next ? 'prochaine : ' + shortDate(next.date) : 'rien de prévu']];
-    if (a.type === 'distance') { const t = pstats(rs, re); kp.push(['Km sur la période', fm(t.km), 'km'], ['Allure moyenne', t.pk ? fmtPace(t.pk, t.pt) : '–', '/km']); }
+    if (a.type === 'distance') { const t = pstats(rs, re); kp.push(['Km sur la période', fm(t.km), 'km'], ...(sportOf(a.id) === 'run' ? [['Allure moyenne', t.pk ? fmtPace(t.pk, t.pt) : '–', '/km']] : [])); }
     if (a.type === 'perf') { let kg = 0; inP.filter(s => s.done && s.result).forEach(s => (s.result.exos || []).forEach(e => kg += exoKg(e))); kp.push(['Volume sur la période', nf(Math.round(kg)), 'kg']); }
     if (a.type === 'qty') kp.push(['Quantité sur la période', nf(inP.filter(s => s.done && s.result).reduce((t, s) => t + (s.result.qty || 0), 0))]);
     const cnt = weekdayCounts(alld);

@@ -1,6 +1,6 @@
 // ui/curves.js — Page Courbes (évolutions par activité et par exercice).
 import { DOWL, EXM } from '../config.js';
-import { act, db, ui } from '../state.js';
+import { act, db, sportOf, ui } from '../state.js';
 import { periodRange } from '../domain/period.js';
 import { bucketPts, exoIndex, exoKg, weekdayCounts } from '../domain/stats.js';
 import { nodata } from './blocks.js';
@@ -24,7 +24,7 @@ export const CH = [
 export function cx() {
   const { unit, anchor } = ui.per, [rs, re] = periodRange(unit, anchor);
   return { unit, rs, re, ss: db.sessions.filter(s => s.date >= rs && s.date <= re), buckets: makeBuckets(rs, re, unit), per: unit === 'week' ? 'jour' : 'semaine',
-    dacts: db.activities.filter(a => a.type === 'distance'), pacts: db.activities.filter(a => a.type === 'perf') };
+    dacts: db.activities.filter(a => a.type === 'distance'), ract: db.activities.filter(a => a.type === 'distance' && sportOf(a.id) === 'run'), pacts: db.activities.filter(a => a.type === 'perf') };
 }
 
 /**
@@ -47,7 +47,7 @@ export function curveCtl(id) {
  * @returns {string} HTML.
  */
 export function curveBody(id, pid) {
-  const { unit, rs, re, ss, buckets, per, dacts, pacts } = cx(), cid = pid + id;
+  const { unit, rs, re, ss, buckets, per, dacts, ract, pacts } = cx(), cid = pid + id;
   if (id === 'km') {
     if (!dacts.length) return nodata('Aucune activité « Km / distance ». Crée-en une dans Planifier.');
     const series = [];
@@ -60,13 +60,13 @@ export function curveBody(id, pid) {
     return lineChart(cid, { rs, re, series, fmt: v => nf(Math.round(v * 10) / 10) + ' km', label: `Kilomètres par ${per}` }) || nodata('Aucun kilomètre enregistré sur cette période.');
   }
   if (id === 'pace') {
-    const series = dacts.map(a => {
+    const series = ract.map(a => {
       const by = new Map();
       ss.filter(s => s.done && s.actId === a.id && s.result && s.result.km && s.result.time).forEach(s => { const o = by.get(s.date) || { k: 0, t: 0 }; o.k += s.result.km; o.t += s.result.time; by.set(s.date, o); });
       return { name: a.name, color: a.color, pts: [...by].map(([d, o]) => ({ d, v: o.t / o.k })) };
     });
     const ch = lineChart(cid, { rs, re, series, zero: false, fmt: v => fmtClock(v) + ' /km', label: 'Allure par sortie' });
-    return ch ? ch + '<p class="hint" style="margin-top:8px">Plus la courbe descend, plus tu vas vite.</p>' : nodata('Aucune sortie avec distance et temps sur cette période.');
+    return ch ? ch + '<p class="hint" style="margin-top:8px">Plus la courbe descend, plus tu vas vite.</p>' : nodata('Aucune sortie de course à pied avec distance et temps sur cette période.');
   }
   if (id === 'load') {
     const idx = exoIndex();

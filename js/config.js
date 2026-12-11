@@ -2,9 +2,10 @@
 
 // ---------- Données ----------
 export const APP_PREFIX = 'cadence';
-export const SCHEMA_VERSION = 2;          // 1 = ancien format sans enveloppe (clé « cadence.v1 »)
+export const SCHEMA_VERSION = 3;          // 1 = ancien format sans enveloppe (« cadence.v1 »), 2 = enveloppe, 3 = discipline des activités
 export const LEGACY_KEY = 'cadence.v1';
 // ---------- Constantes ----------
+export const SPORTS = { run: 'Course à pied', bike: 'Vélo', other: 'Autre' };
 export const TYPES = { distance: 'Km / distance', perf: 'Perf / exos', qty: 'Quantité', other: 'Autre' };
 export const TYPE_HELP = { distance: 'Km, temps réalisé, dénivelé + et − à la validation', perf: 'Exercices : nom, séries, répétitions et charge (kg)', qty: 'Un nombre entier positif (ex. 150 sauts à la corde)', other: 'Notes libres à la validation' };
 export const PR_DIST = [5, 10, 20, 30, 40];

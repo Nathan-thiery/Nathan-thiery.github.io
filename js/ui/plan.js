@@ -1,5 +1,5 @@
 // ui/plan.js — Page Planifier, formulaire de planification et gestion des activités.
-import { DOW, PAL, TYPE_HELP, TYPES } from '../config.js';
+import { DOW, PAL, SPORTS, TYPE_HELP, TYPES } from '../config.js';
 import { act, cleanSeries, db, freeColor, getA, save, typeOf, ui } from '../state.js';
 import { $, $$, sheetOf, showErr, val } from './dom.js';
 import { pageHead, render } from './layout.js';
@@ -89,13 +89,15 @@ function actModal(id) {
   return {
     build() {
       const a = id ? getA(id) : null;
-      const color = a ? a.color : freeColor(), type = a ? a.type : 'distance';
+      const color = a ? a.color : freeColor(), type = a ? a.type : 'distance', sport = (a && a.sport) || 'run';
       return `<div class="mh"><h2>${a ? 'Modifier l’activité' : 'Nouvelle activité'}</h2></div>
         <div class="stack" data-id="${id || ''}">
           <label class="f"><span>Titre</span><input name="name" maxlength="40" autocomplete="off" placeholder="Ex. Course à pied" value="${esc(a ? a.name : '')}"></label>
           <div class="fld"><span class="lbl">Couleur</span><div class="swatches">${PAL.map(c => `<button type="button" class="sw" style="--c:${c}" data-a="pickColor" data-col="${c}" aria-pressed="${c === color}" aria-label="Couleur ${c}"></button>`).join('')}<input type="color" name="pick" value="${color}" data-c="customColor" aria-label="Couleur personnalisée"></div><input type="hidden" name="color" value="${color}"></div>
           <div class="fld"><span class="lbl">Type de données saisies à la validation</span>
             ${Object.keys(TYPES).map(k => `<label class="opt"><input type="radio" name="type" value="${k}" ${k === type ? 'checked' : ''}><span><b>${TYPES[k]}</b><small>${TYPE_HELP[k]}</small></span></label>`).join('')}</div>
+          <div class="fld sportfld"><span class="lbl">Discipline (l’allure et les records ne concernent que la course à pied)</span>
+            ${Object.keys(SPORTS).map(k => `<label class="opt"><input type="radio" name="sport" value="${k}" ${k === sport ? 'checked' : ''}><span><b>${SPORTS[k]}</b></span></label>`).join('')}</div>
           <p class="mute" style="font-size:13px">Le ressenti est demandé pour toutes les activités.</p>
           <p class="err"></p></div>
         <div class="mfoot">${a ? `<button class="btn ghost danger" data-a="delAct" data-id="${id}" style="margin-right:auto">Supprimer</button>` : ''}<button class="btn ghost" data-a="close">Annuler</button><button class="btn pri" data-a="saveAct" data-id="${id || ''}">${a ? 'Enregistrer' : 'Créer l’activité'}</button></div>`;
@@ -139,8 +141,9 @@ export const actions = {
     const type = (r.querySelector('[name=type]:checked') || {}).value || 'other';
     if (!name) return showErr(r, 'Donne un titre à l’activité.');
     if (db.activities.some(a => a.id !== id && a.name.toLowerCase() === name.toLowerCase())) return showErr(r, 'Une activité porte déjà ce titre.');
-    if (id) { const a = getA(id); a.name = name; a.color = color; a.type = type; }
-    else { const a = { id: uid(), name, color, type }; db.activities.push(a); ui.pd.actId = a.id; }
+    const sport = (r.querySelector('[name=sport]:checked') || {}).value || 'run';
+    if (id) { const a = getA(id); a.name = name; a.color = color; a.type = type; if (type === 'distance') a.sport = sport; else delete a.sport; }
+    else { const a = { id: uid(), name, color, type }; if (type === 'distance') a.sport = sport; db.activities.push(a); ui.pd.actId = a.id; }
     save(); closeModal(1); render(); toast(id ? 'Activité modifiée' : 'Activité créée');
   },
   delAct: t => {

@@ -9,6 +9,7 @@ import { load, save as persist } from './storage.js';
  * @property {string} name - Nom affiché.
  * @property {string} color - Couleur #rrggbb.
  * @property {'distance'|'perf'|'qty'|'other'} type - Type de suivi (km, exercices, quantité, libre).
+ * @property {'run'|'bike'|'other'} [sport] - Discipline (activités de type distance) : l'allure et les records ne concernent que la course.
  */
 
 /**
@@ -70,6 +71,8 @@ export const act = id => getA(id) || { id: '', name: 'Activité supprimée', col
 /** @param {Session} s @returns {'done'|'missed'|'todo'} Réalisée, non réalisée (date passée) ou à faire. */
 export const status = s => s.done ? 'done' : (s.date < today() ? 'missed' : 'todo');
 /** @param {string} id @returns {string|undefined} Type de l'activité. */
+/** @param {string} id @returns {string|null} Discipline d'une activité de distance (course par défaut), null pour les autres types. */
+export const sportOf = id => { const a = getA(id); return a && a.type === 'distance' ? (a.sport || 'run') : null; };
 export const typeOf = id => (getA(id) || {}).type;
 /**
  * Trie des séances dans l'ordre des activités.

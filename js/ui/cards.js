@@ -1,6 +1,6 @@
 // ui/cards.js — Cartes et lignes HTML : séance, résultat, activité, record, variation.
 import { FEEL, ST, TYPES } from '../config.js';
-import { act, status } from '../state.js';
+import { act, sportOf, status } from '../state.js';
 import { IC } from './icons.js';
 import { dn, today } from '../utils/date.js';
 import { esc, fmtClock, fmtPace, ink, nf } from '../utils/format.js';
@@ -9,7 +9,7 @@ function resultHtml(s) {
   const r = s.result; if (!r) return '';
   const a = act(s.actId), parts = [];
   if (a.type === 'distance') {
-    if (r.km != null) parts.push(`<div class="rk"><b>${nf(r.km)}</b> km${r.time ? ` · <b style="font-size:20px">${fmtClock(r.time)}</b>${r.km ? ` · ${fmtPace(r.km, r.time)} /km` : ''}` : ''}</div>`);
+    if (r.km != null) parts.push(`<div class="rk"><b>${nf(r.km)}</b> km${r.time ? ` · <b style="font-size:20px">${fmtClock(r.time)}</b>${r.km && sportOf(s.actId) === 'run' ? ` · ${fmtPace(r.km, r.time)} /km` : ''}` : ''}</div>`);
     else if (r.time) parts.push(`<div class="rk"><b>${fmtClock(r.time)}</b></div>`);
     if (r.dplus != null || r.dminus != null) parts.push(`<div class="rk">${r.dplus != null ? `D+ <b style="font-size:18px">${nf(r.dplus)}</b> m` : ''}${r.dplus != null && r.dminus != null ? ' · ' : ''}${r.dminus != null ? `D− <b style="font-size:18px">${nf(r.dminus)}</b> m` : ''}</div>`);
   }

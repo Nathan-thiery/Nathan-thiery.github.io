@@ -1,5 +1,5 @@
 // domain/stats.js — Calculs métier sur les séances : statistiques de période, régularité, résumés, index des exercices.
-import { act, db, status, typeOf } from '../state.js';
+import { act, db, sportOf, status, typeOf } from '../state.js';
 import { addDays, dn, dow, startOfWeek, today } from '../utils/date.js';
 import { fmtClock, fmtPace, nf } from '../utils/format.js';
 
@@ -12,14 +12,18 @@ import { fmtClock, fmtPace, nf } from '../utils/format.js';
  */
 export function pstats(rs, re) {
   const ss = db.sessions.filter(s => s.date >= rs && s.date <= re);
-  const o = { n: ss.length, done: 0, missed: 0, todo: 0, km: 0, time: 0, dplus: 0, kg: 0, pk: 0, pt: 0, fs: 0, fn: 0, byAct: new Map() };
+  const o = { n: ss.length, done: 0, missed: 0, todo: 0, km: 0, time: 0, dplus: 0, kg: 0, pk: 0, pt: 0, fs: 0, fn: 0, kmBy: { run: 0, bike: 0, other: 0 }, byAct: new Map() };
   ss.forEach(s => {
     o[status(s)]++;
     if (!s.done) return;
     o.byAct.set(s.actId, (o.byAct.get(s.actId) || 0) + 1);
     const r = s.result || {}, ty = typeOf(s.actId);
     if (r.feeling) { o.fs += r.feeling; o.fn++; }
-    if (ty === 'distance') { o.km += r.km || 0; o.time += r.time || 0; o.dplus += r.dplus || 0; if (r.km && r.time) { o.pk += r.km; o.pt += r.time; } }
+    if (ty === 'distance') {
+      const sp = sportOf(s.actId);
+      o.km += r.km || 0; o.time += r.time || 0; o.dplus += r.dplus || 0; o.kmBy[sp] += r.km || 0;
+      if (r.km && r.time && sp === 'run') { o.pk += r.km; o.pt += r.time; }   // l'allure moyenne ne concerne que la course à pied
+    }
     if (ty === 'perf') (r.exos || []).forEach(e => { o.kg += exoKg(e); });
   });
   return o;
@@ -56,7 +60,7 @@ export const rateOf = c => { const p = c.done + c.missed; return p ? c.done / p 
  */
 export const sessSummary = s => {
   const r = s.result || {}, ty = typeOf(s.actId);
-  if (ty === 'distance') return [r.km != null ? nf(r.km) + ' km' : '', r.time ? fmtClock(r.time) : '', r.km && r.time ? fmtPace(r.km, r.time) + ' /km' : ''].filter(Boolean).join(' · ') || 'Séance validée';
+  if (ty === 'distance') return [r.km != null ? nf(r.km) + ' km' : '', r.time ? fmtClock(r.time) : '', r.km && r.time && sportOf(s.actId) === 'run' ? fmtPace(r.km, r.time) + ' /km' : ''].filter(Boolean).join(' · ') || 'Séance validée';
   if (ty === 'perf') { const n = (r.exos || []).length, kg = (r.exos || []).reduce((t, e) => t + exoKg(e), 0); return n ? `${n} exercice${n > 1 ? 's' : ''}${kg ? ' · ' + nf(Math.round(kg)) + ' kg' : ''}` : 'Séance validée'; }
   if (ty === 'qty') return r.qty != null ? nf(r.qty) : 'Séance validée';
   return r.note ? r.note.slice(0, 40) : 'Séance validée';

@@ -1,5 +1,5 @@
 // storage.js — lecture/écriture du localStorage, validation et migrations du schéma.
-import { APP_PREFIX, LEGACY_KEY, SCHEMA_VERSION, TYPES } from './config.js';
+import { APP_PREFIX, LEGACY_KEY, SCHEMA_VERSION, SPORTS, TYPES } from './config.js';
 
 const KEY = `${APP_PREFIX}:data`;
 
@@ -42,7 +42,7 @@ export function sanitize(r) {
     name: String(a.name ?? '').slice(0, 100),
     color: typeof a.color === 'string' && COLOR_RE.test(a.color) ? a.color : '#9aa7b8',
     type: Object.hasOwn(TYPES, a.type) ? a.type : 'other'
-  }));
+  })).map(a => { if (a.type === 'distance') a.sport = Object.hasOwn(SPORTS, a.sport) ? a.sport : 'run'; else delete a.sport; return a; });
   const sessions = r.sessions.filter(s => isObj(s) && isId(s.id) && typeof s.date === 'string' && DATE_RE.test(s.date) && isId(s.actId)).map(s => ({
     ...s,
     seriesId: isId(s.seriesId) ? s.seriesId : null,
@@ -62,7 +62,10 @@ function readJSON(key) {
 }
 
 /** Migrations successives : la clé est la version de départ. */
-const migrations = {};
+const migrations = {
+  // v2 → v3 : les activités de distance reçoivent une discipline (course à pied par défaut)
+  2: data => ({ ...data, activities: (data.activities || []).map(a => (a && a.type === 'distance' && !a.sport ? { ...a, sport: 'run' } : a)) })
+};
 
 /**
  * Charge les données sauvegardées, migrées vers la version courante.

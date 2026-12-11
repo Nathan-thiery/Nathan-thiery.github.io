@@ -343,3 +343,5 @@ details.plan p{margin-top:8px;white-space:pre-wrap}
 
 /* ---------- Édition d'une séance : portée ---------- */
 .ef:not([data-scope="one"]) .only-one{display:none}
+.sportfld{display:none}
+.stack:has([name="type"][value="distance"]:checked) .sportfld{display:block}

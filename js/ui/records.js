@@ -1,6 +1,6 @@
 // ui/records.js — Page PR (records et meilleures performances).
 import { PR_DIST } from '../config.js';
-import { act, db, typeOf } from '../state.js';
+import { act, db, sportOf, typeOf } from '../state.js';
 import { prCard } from './cards.js';
 import { IC } from './icons.js';
 import { pageHead } from './layout.js';
@@ -18,7 +18,7 @@ export function pagePR() {
   db.activities.filter(a => a.type === 'distance').forEach(a => {
     const mine = done.filter(s => s.actId === a.id);
     const timed = mine.filter(s => s.result.km && s.result.time);
-    const cards = PR_DIST.map(T => {
+    const cards = (sportOf(a.id) === 'run' ? PR_DIST : []).map(T => {
       let best = null;
       timed.forEach(s => { const km = s.result.km; if (km >= T && km <= T * 1.1) { const t = s.result.time * T / km; if (!best || t < best.t) best = { t, s, km }; } });
       return best ? prCard(`${T} km`, (best.km === T ? '' : '≈ ') + fmtClock(best.t), `${fmtPace(T, best.t)} /km · ${shortDate(best.s.date)} ${parse(best.s.date).getFullYear()}${best.km === T ? '' : ` (sortie de ${nf(best.km)} km)`}`, `${a.id}|${T}`) : prCard(`${T} km`, '', '');
