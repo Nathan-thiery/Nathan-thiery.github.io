@@ -48,3 +48,10 @@ export function bindHistory() {
     if (modals.length > depth) { modals.length = depth; renderModals(); }
   });
 }
+
+
+/** Actions déclenchées par les éléments `data-a` de cette zone (voir events.js). */
+export const actions = {
+  close: () => closeModal(1),
+  modalOk: () => { const m = modals[modals.length - 1]; if (m && m.onOk) m.onOk(); }
+};

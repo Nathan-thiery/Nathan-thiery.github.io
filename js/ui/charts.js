@@ -1,0 +1,116 @@
+// ui/charts.js — Graphiques en courbes et en barres empilées, avec leur interaction (survol).
+import { DOW, MS } from '../config.js';
+import { db } from '../state.js';
+import { nodata } from './blocks.js';
+import { cx } from './curves.js';
+import { $, $$ } from './dom.js';
+import { yScale } from '../utils/chart.js';
+import { addDays, dn, dow, fmt, makeBuckets, parse, shortDate } from '../utils/date.js';
+import { esc } from '../utils/format.js';
+
+export const chartStore = {};
+
+// o : { rs, re, series:[{name,color,dashed,pts:[{d,v}]}], fmt, zero, fixed, label }
+export function lineChart(id, o) {
+  const series = o.series.filter(s => s.pts.length);
+  if (!series.length) { delete chartStore[id]; return ''; }
+  series.forEach(s => s.pts.sort((a, b) => a.d < b.d ? -1 : 1));
+  const W = 720, H = 270, ml = 76, mr = 18, mt = 14, mb = 32, iw = W - ml - mr, ih = H - mt - mb;
+  const d0 = dn(o.rs), span = dn(o.re) - d0;
+  const x = d => span <= 0 ? ml + iw / 2 : ml + iw * Math.max(0, Math.min(1, (dn(d) - d0) / span));
+  const sc = yScale(series.flatMap(s => s.pts.map(p => p.v)), o.zero !== false, o.fixed);
+  const y = v => mt + ih - (v - sc.min) / (sc.max - sc.min) * ih;
+  let g = '';
+  const nt = Math.round((sc.max - sc.min) / sc.step);
+  for (let i = 0; i <= nt; i++) {
+    const v = sc.min + sc.step * i, yy = y(v);
+    g += `<line x1="${ml}" x2="${W - mr}" y1="${yy}" y2="${yy}" stroke="#fff" stroke-opacity="${i ? .07 : .22}" ${i ? 'stroke-dasharray="3 5"' : ''}/><text x="${ml - 10}" y="${yy + 4}" text-anchor="end">${esc(o.fmt(v))}</text>`;
+  }
+  if (span <= 7 && span > 0) for (let i = 0; i <= span; i++) { const d = addDays(o.rs, i); g += `<text x="${x(d)}" y="${H - 9}" text-anchor="middle">${DOW[dow(d)].toLowerCase()} ${parse(d).getDate()}</text>`; }
+  else if (span <= 0) g += `<text x="${x(o.rs)}" y="${H - 9}" text-anchor="middle">${esc(shortDate(o.rs))}</text>`;
+  else for (let i = 0; i <= 5; i++) {
+    const d = addDays(o.rs, Math.round(span * i / 5)), dt = parse(d);
+    g += `<text x="${x(d)}" y="${H - 9}" text-anchor="${i === 0 ? 'start' : i === 5 ? 'end' : 'middle'}">${span > 300 ? `${MS[dt.getMonth()]} ${String(dt.getFullYear()).slice(2)}` : esc(shortDate(d))}</text>`;
+  }
+  let defs = '';
+  series.forEach((s, i) => {
+    const dd = s.pts.map((p, j) => `${j ? 'L' : 'M'}${x(p.d).toFixed(1)} ${y(p.v).toFixed(1)}`).join(' '), da = s.dashed ? 'stroke-dasharray="7 6"' : '';
+    if (!s.dashed && s.pts.length > 1 && series.length <= 2) {
+      defs += `<linearGradient id="ga-${id}-${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s.color}" stop-opacity=".30"/><stop offset="1" stop-color="${s.color}" stop-opacity="0"/></linearGradient>`;
+      g += `<path d="${dd} L${x(s.pts[s.pts.length - 1].d).toFixed(1)} ${y(sc.min)} L${x(s.pts[0].d).toFixed(1)} ${y(sc.min)} Z" fill="url(#ga-${id}-${i})"/>`;
+    }
+    g += `<path class="ln" style="--c:${s.color}" d="${dd}" fill="none" stroke="${s.color}" stroke-width="${s.dashed ? 1.8 : 2.8}" stroke-linejoin="round" stroke-linecap="round" ${da} ${s.dashed ? 'opacity=".8"' : ''}/>`;
+    if (!s.dashed && s.pts.length <= 60) s.pts.forEach(p => { g += `<circle cx="${x(p.d).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="3.8" fill="#1a110d" stroke="${s.color}" stroke-width="2.2"/>`; });
+  });
+  g += `<line class="cur" x1="0" x2="0" y1="${mt}" y2="${mt + ih}" stroke="#fff" stroke-opacity=".4" stroke-dasharray="4 4" style="display:none"/>`;
+  chartStore[id] = { W, x, series, fmt: o.fmt, dates: [...new Set(series.flatMap(s => s.pts.map(p => p.d)))].sort() };
+  const lg = series.map(s => `<span><i class="dot" style="--c:${s.color};${s.dashed ? 'opacity:.5' : ''}"></i>${esc(s.name)}</span>`).join('');
+  return `<div class="chartbox" data-id="${id}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label)}"><defs>${defs}</defs>${g}</svg><div class="tip" hidden></div></div><div class="lgline">${lg}</div>`;
+}
+
+export function bindCharts(root = document) {
+  $$('.chartbox[data-id]', root).forEach(box => {
+    const c = chartStore[box.dataset.id]; if (!c || box._b) return; box._b = 1;
+    const svg = $('svg', box), tip = $('.tip', box), cur = $('.cur', svg);
+    const near = e => { const r = svg.getBoundingClientRect(), vx = (e.clientX - r.left) / r.width * c.W; let b = c.dates[0]; c.dates.forEach(d => { if (Math.abs(c.x(d) - vx) < Math.abs(c.x(b) - vx)) b = d; }); return b; };
+    const move = e => {
+      const r = svg.getBoundingClientRect(), best = near(e), px = c.x(best);
+      cur.setAttribute('x1', px); cur.setAttribute('x2', px); cur.style.display = '';
+      tip.hidden = false;
+      tip.innerHTML = `<b>${esc(shortDate(best))} ${parse(best).getFullYear()}</b>` + c.series.map(s => { const p = s.pts.find(q => q.d === best); return p ? `<div><i class="dot" style="--c:${s.color}"></i>${esc(s.name)} : ${esc(c.fmt(p.v))}</div>` : ''; }).join('') + `<em>${e.pointerType === 'mouse' ? 'Clique pour ouvrir ce jour' : 'Touche encore pour ouvrir ce jour'}</em>`;
+      tip.style.left = Math.min(Math.max(px / c.W * r.width, 100), r.width - 100) + 'px';
+    };
+    svg.addEventListener('pointermove', move);
+    svg.addEventListener('pointerdown', move);
+    svg.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { tip.hidden = true; cur.style.display = 'none'; } });
+    svg.addEventListener('click', e => {
+      const best = near(e);
+      if (e.pointerType === 'touch' && box._armed !== best) { box._armed = best; return; }
+      A.openDay({ dataset: { d: best } });
+    });
+  });
+}
+
+let distCtx = null;
+
+export function buildDist(rs, re, unit, ss) {
+  const done = ss.filter(s => s.done);
+  if (!done.length) { distCtx = null; return nodata('Aucune séance validée sur cette période.'); }
+  const buckets = makeBuckets(rs, re, unit), n = buckets.length;
+  const acts = db.activities.filter(a => done.some(s => s.actId === a.id));
+  const data = buckets.map(b => ({ label: b.label, items: acts.map(a => ({ name: a.name, color: a.color, v: done.filter(s => s.actId === a.id && s.date >= b.s && s.date <= b.e).length })).filter(i => i.v) }));
+  const mx = Math.max(1, ...data.map(d => d.items.reduce((t, i) => t + i.v, 0)));
+  const stepY = Math.ceil(mx / 4), ymax = stepY * 4;
+  const W = 720, H = 240, ml = 44, mr = 12, mt = 12, mb = 28, iw = W - ml - mr, ih = H - mt - mb;
+  const slot = iw / n, bw = Math.max(3, Math.min(slot * 0.66, 30));
+  const y = v => mt + ih - v / ymax * ih;
+  let g = '';
+  for (let i = 0; i <= 4; i++) { const yy = y(stepY * i); g += `<line x1="${ml}" x2="${W - mr}" y1="${yy}" y2="${yy}" stroke="#fff" stroke-opacity="${i ? .07 : .22}" ${i ? 'stroke-dasharray="3 5"' : ''}/><text x="${ml - 10}" y="${yy + 4}" text-anchor="end">${stepY * i}</text>`; }
+  const lab = Math.max(1, Math.ceil(n / 8));
+  data.forEach((d, i) => {
+    const cx = ml + slot * (i + .5); let acc = 0;
+    d.items.forEach(it => { const h = it.v / ymax * ih; g += `<rect x="${(cx - bw / 2).toFixed(1)}" y="${(y(acc + it.v) + 1).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, h - 2).toFixed(1)}" fill="${it.color}" rx="3"/>`; acc += it.v; });
+    if (i % lab === 0) g += `<text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle">${esc(buckets[i].label)}</text>`;
+  });
+  g += `<rect class="hov" x="0" y="${mt}" width="0" height="${ih}" fill="#fff" opacity=".07" rx="6" style="display:none"/>`;
+  distCtx = { W, ml, iw, n, slot, data };
+  const lg = acts.map(a => `<span><i class="dot" style="--c:${a.color}"></i>${esc(a.name)}</span>`).join('');
+  return `<div class="distbox"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Séances réalisées par ${unit === 'week' ? 'jour' : 'semaine'}">${g}</svg><div class="tip" hidden></div></div><div class="lgline">${lg}</div>`;
+}
+
+export function bindDist(root = document) {
+  const box = $('.distbox', root); if (!box || !distCtx || box._b) return; box._b = 1;
+  const svg = $('svg', box), tip = $('.tip', box), hov = $('.hov', svg), c = distCtx;
+  const move = e => {
+    const r = svg.getBoundingClientRect(), vx = (e.clientX - r.left) / r.width * c.W;
+    const i = Math.max(0, Math.min(c.n - 1, Math.floor((vx - c.ml) / c.slot)));
+    const d = c.data[i];
+    hov.setAttribute('x', c.ml + c.slot * i); hov.setAttribute('width', c.slot); hov.style.display = '';
+    tip.hidden = false;
+    tip.innerHTML = `<b>${esc(d.label)}</b>` + (d.items.length ? d.items.map(it => `<div><i class="dot" style="--c:${it.color}"></i>${esc(it.name)} : ${it.v}</div>`).join('') : '<div>Aucune séance</div>');
+    tip.style.left = Math.min(Math.max((c.ml + c.slot * (i + .5)) / c.W * r.width, 90), r.width - 90) + 'px';
+  };
+  svg.addEventListener('pointermove', move);
+  svg.addEventListener('pointerdown', move);
+  svg.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { tip.hidden = true; hov.style.display = 'none'; } });
+}
