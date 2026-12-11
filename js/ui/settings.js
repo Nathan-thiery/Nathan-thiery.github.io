@@ -1,6 +1,7 @@
 // ui/settings.js — Réglages : sauvegarde JSON, installation, effacement des données.
 import { db, save, setDb } from '../state.js';
 import { render } from './layout.js';
+import { sanitize } from '../storage.js';
 import { closeModal, confirmModal, openModal, toast } from './modal.js';
 import { today } from '../utils/date.js';
 
@@ -52,9 +53,8 @@ export const changes = {
     const rd = new FileReader();
     rd.onload = () => {
       try {
-        const o = JSON.parse(rd.result);
-        if (!o || !Array.isArray(o.activities) || !Array.isArray(o.sessions)) throw 0;
-        o.series = Array.isArray(o.series) ? o.series : [];
+        const o = sanitize(JSON.parse(rd.result));
+        if (!o) throw 0;
         confirmModal({
           title: 'Importer cette sauvegarde ?', danger: true, ok: 'Remplacer mes données',
           text: `Le fichier contient ${o.activities.length} activité${o.activities.length > 1 ? 's' : ''} et ${o.sessions.length} séance${o.sessions.length > 1 ? 's' : ''}. Elles <b>remplaceront</b> les données actuelles de cet appareil.`,
