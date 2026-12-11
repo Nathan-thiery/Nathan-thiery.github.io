@@ -9,6 +9,7 @@ import { actions as planA } from './plan.js';
 import { actions as sessionA } from './session.js';
 import { actions as stravaA } from './strava.js';
 import { actions as calendarA } from './calendar.js';
+import { actions as conditionsA } from './conditions.js';
 import { changes as todayC } from './today.js';
 import { changes as planC } from './plan.js';
 import { changes as stravaC } from './strava.js';
@@ -21,7 +22,7 @@ import { today } from '../utils/date.js';
 import { $ } from './dom.js';
 
 /** Actions des éléments `data-a`, regroupées par zone d'écran. */
-const A = { ...layoutA, ...modalA, ...settingsA, ...detailsA, ...curvesA, ...todayA, ...planA, ...sessionA, ...stravaA, ...calendarA };
+const A = { ...layoutA, ...modalA, ...settingsA, ...detailsA, ...curvesA, ...todayA, ...planA, ...sessionA, ...stravaA, ...calendarA, ...conditionsA };
 /** Réactions des champs `data-c`, regroupées par zone d'écran. */
 const C = { ...todayC, ...planC, ...stravaC, ...settingsC };
 

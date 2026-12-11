@@ -1,5 +1,5 @@
 // ui/plan.js — Page Planifier, formulaire de planification et gestion des activités.
-import { DOW, PAL, SPORTS, TYPE_HELP, TYPES } from '../config.js';
+import { DOW, PAL, SPORTS, TYPE_HELP, TYPE_LABELS, TYPES } from '../config.js';
 import { act, cleanSeries, db, freeColor, getA, save, typeOf, ui } from '../state.js';
 import { $, $$, sheetOf, showErr, val } from './dom.js';
 import { pageHead, render } from './layout.js';
@@ -67,7 +67,7 @@ function recDates(root) {
 export function pagePlan() {
   const acts = db.activities.map(a => {
     const n = db.sessions.filter(s => s.actId === a.id).length;
-    return `<div class="lrow" style="--c:${a.color}"><i class="dot"></i><div class="grow"><b>${esc(a.name)}</b><small>${TYPES[a.type]} · ${n} séance${n > 1 ? 's' : ''}</small></div><button class="btn sm" data-a="editAct" data-id="${a.id}">Modifier</button></div>`;
+    return `<div class="lrow" style="--c:${a.color}"><i class="dot"></i><div class="grow"><b>${esc(a.name)}</b><small>${TYPE_LABELS[a.type]} · ${n} séance${n > 1 ? 's' : ''}</small></div>${a.type === 'rest' ? '' : `<button class="btn sm" data-a="editAct" data-id="${a.id}">Modifier</button>`}</div>`;
   }).join('');
   const series = db.series.map(sr => {
     const ss = db.sessions.filter(s => s.seriesId === sr.id).sort((a, b) => a.date < b.date ? -1 : 1);
@@ -80,7 +80,7 @@ export function pagePlan() {
   return pageHead('Planifier', 'Ajoute des séances à ton planning') +
     `<div class="plangrid"><section class="card"><h2>Nouvelle séance</h2>${planForm()}</section>
      <div class="sect-gap">
-       <section class="card"><h2>Mes activités</h2>${acts || '<p class="mute" style="margin-bottom:12px">Aucune activité. Crée la première pour commencer.</p>'}<button class="btn ${db.activities.length ? '' : 'pri'} block" data-a="newAct" style="margin-top:12px">＋ Nouvelle activité</button></section>
+       <section class="card"><h2>Mes activités</h2>${acts || '<p class="mute" style="margin-bottom:12px">Aucune activité. Crée la première pour commencer.</p>'}<button class="btn ${db.activities.some(a => a.type !== 'rest') ? '' : 'pri'} block" data-a="newAct" style="margin-top:12px">＋ Nouvelle activité</button></section>
        <section class="card"><h2>Séries récurrentes</h2>${series || '<p class="mute">Aucune série pour le moment. Choisis « Récurrente » pour en créer une.</p>'}</section>
      </div></div>`;
 }
@@ -127,14 +127,15 @@ export const actions = {
       seriesId = uid();
       db.series.push({ id: seriesId, days: $$('.dbtn[aria-pressed="true"]', r).map(b => +b.dataset.i) });
     }
-    dates.forEach(d => db.sessions.push({ id: uid(), date: d, actId, info, km, seriesId, done: false, result: null }));
+    const isRestAct = type === 'rest';   // un jour de repos est validé d'office
+    dates.forEach(d => db.sessions.push({ id: uid(), date: d, actId, info, km, seriesId, done: isRestAct, result: null }));
     ui.pd.actId = actId; ui.pd.days = $$('.dbtn[aria-pressed="true"]', r).map(b => +b.dataset.i); ui.pd.weeks = parseInt(val(r, 'weeks'), 10) || 8;
     save();
     if (t.closest('.sheet')) closeModal(1);
     render(); toast(`${dates.length} séance${dates.length > 1 ? 's' : ''} ajoutée${dates.length > 1 ? 's' : ''}`);
   },
   newAct: () => openModal(actModal(null)),
-  editAct: t => openModal(actModal(t.dataset.id)),
+  editAct: t => { if (typeOf(t.dataset.id) !== 'rest') openModal(actModal(t.dataset.id)); },
   pickColor: t => { const r = sheetOf(t); $$('.sw', r).forEach(b => b.setAttribute('aria-pressed', String(b === t))); r.querySelector('[name=color]').value = t.dataset.col; r.querySelector('[name=pick]').value = t.dataset.col; },
   saveAct: t => {
     const r = sheetOf(t), id = t.dataset.id, name = val(r, 'name').trim(), color = val(r, 'color');

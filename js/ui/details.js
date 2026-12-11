@@ -1,6 +1,6 @@
 // ui/details.js — Mini-pages de détail ouvertes depuis les vignettes.
-import { DOWL, FEEL, TYPES } from '../config.js';
-import { act, db, getA, sportOf, status, typeOf, ui } from '../state.js';
+import { DOWL, FEEL, TYPE_LABELS } from '../config.js';
+import { act, db, getA, isRest, sportOf, status, typeOf, ui } from '../state.js';
 import { periodLabel, periodRange } from '../domain/period.js';
 import { avgGap, exoIndex, exoKg, pstats, sessSummary, streak, weekdayCounts } from '../domain/stats.js';
 import { fm, gapTxt, goBtn, KP, nodata, SEC, shortY, TBL, TR } from './blocks.js';
@@ -13,7 +13,7 @@ import { miniLine, roseSvg, sparkBars } from './svg.js';
 import { addDays, dn, makeBuckets, parse, shortDate, startOfWeek, today } from '../utils/date.js';
 import { esc, fmtClock, fmtDur, fmtPace, nf } from '../utils/format.js';
 
-const PER = () => { const { unit, anchor } = ui.per, [rs, re] = periodRange(unit, anchor); return { unit, anchor, rs, re, ss: db.sessions.filter(s => s.date >= rs && s.date <= re) }; };
+const PER = () => { const { unit, anchor } = ui.per, [rs, re] = periodRange(unit, anchor); return { unit, anchor, rs, re, ss: db.sessions.filter(s => s.date >= rs && s.date <= re && !isRest(s)) }; };
 
 function detailSpec(k, v) {
   const { unit, anchor, rs, re, ss } = PER(), c = pstats(rs, re), lbl = periodLabel(unit, anchor);
@@ -105,7 +105,7 @@ function detailSpec(k, v) {
     if (a.type === 'perf') { let kg = 0; inP.filter(s => s.done && s.result).forEach(s => (s.result.exos || []).forEach(e => kg += exoKg(e))); kp.push(['Volume sur la période', nf(Math.round(kg)), 'kg']); }
     if (a.type === 'qty') kp.push(['Quantité sur la période', nf(inP.filter(s => s.done && s.result).reduce((t, s) => t + (s.result.qty || 0), 0))]);
     const cnt = weekdayCounts(alld);
-    return { t: a.name, s: `${TYPES[a.type]} · toute la période d’utilisation`, ic: a.type === 'perf' ? 'dumbbell' : a.type === 'distance' ? 'route' : 'check',
+    return { t: a.name, s: `${TYPE_LABELS[a.type]} · toute la période d’utilisation`, ic: a.type === 'perf' ? 'dumbbell' : a.type === 'distance' ? 'route' : 'check',
       body: KP(kp) + (alld.length ? SEC('Jours habituels', `<div class="pbox"><div class="two"><div>${roseSvg(cnt)}</div><p class="hint">Plus le secteur est long, plus tu fais cette activité ce jour-là.</p></div></div>`) +
         SEC('Dernières séances', TBL('1fr 2fr', ['Date', 'Résultat'], alld.slice().sort((x, y) => x.date < y.date ? 1 : -1).slice(0, 8).map(s => TR([esc(shortY(s.date)), esc(sessSummary(s))], s.date)))) : nodata('Aucune séance validée pour cette activité.')),
       foot: `<button class="btn ghost" data-a="editAct" data-id="${a.id}">Modifier l’activité</button>` + goBtn('Calendrier', 'data-p="calendar"') };

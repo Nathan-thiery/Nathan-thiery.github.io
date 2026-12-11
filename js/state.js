@@ -30,6 +30,7 @@ import { load, save as persist } from './storage.js';
  * @property {number} v - Version du format des données (1).
  * @property {Activity[]} activities
  * @property {Session[]} sessions
+ * @property {Object<string, {sleep: number|null, meals: number|null}>} days - Conditions quotidiennes saisies, par date (heures de sommeil, nombre de repas).
  * @property {{id: string, days: number[]}[]} series - Séries de séances récurrentes (jours 0 = lundi).
  */
 
@@ -73,6 +74,8 @@ export const status = s => s.done ? 'done' : (s.date < today() ? 'missed' : 'tod
 /** @param {string} id @returns {string|undefined} Type de l'activité. */
 /** @param {string} id @returns {string|null} Discipline d'une activité de distance (course par défaut), null pour les autres types. */
 export const sportOf = id => { const a = getA(id); return a && a.type === 'distance' ? (a.sport || 'run') : null; };
+/** @param {Session} s @returns {boolean} Vrai si la séance est un jour de repos. */
+export const isRest = s => typeOf(s.actId) === 'rest';
 export const typeOf = id => (getA(id) || {}).type;
 /**
  * Trie des séances dans l'ordre des activités.

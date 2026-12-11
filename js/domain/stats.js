@@ -1,5 +1,5 @@
 // domain/stats.js — Calculs métier sur les séances : statistiques de période, régularité, résumés, index des exercices.
-import { act, db, sportOf, status, typeOf } from '../state.js';
+import { act, db, isRest, sportOf, status, typeOf } from '../state.js';
 import { addDays, dn, dow, startOfWeek, today } from '../utils/date.js';
 import { fmtClock, fmtPace, nf } from '../utils/format.js';
 
@@ -11,7 +11,7 @@ import { fmtClock, fmtPace, nf } from '../utils/format.js';
  * @returns {Object} Totaux et listes dérivées de la période.
  */
 export function pstats(rs, re) {
-  const ss = db.sessions.filter(s => s.date >= rs && s.date <= re);
+  const ss = db.sessions.filter(s => s.date >= rs && s.date <= re && !isRest(s));   // un jour de repos n'est pas une séance
   const o = { n: ss.length, done: 0, missed: 0, todo: 0, km: 0, time: 0, dplus: 0, kg: 0, pk: 0, pt: 0, fs: 0, fn: 0, kmBy: { run: 0, bike: 0, other: 0 }, byAct: new Map() };
   ss.forEach(s => {
     o[status(s)]++;
@@ -51,7 +51,7 @@ export function bucketVals(buckets, list, fn, agg = 'sum') {
  * @returns {{cur: number, best: number, wk: Set<string>}} Série en cours, meilleure série et semaines actives (lundis).
  */
 export function streak() {
-  const wk = new Set(db.sessions.filter(s => s.done).map(s => startOfWeek(s.date)));
+  const wk = new Set(db.sessions.filter(s => s.done && !isRest(s)).map(s => startOfWeek(s.date)));
   let cur = 0, w = startOfWeek(today());
   if (!wk.has(w)) w = addDays(w, -7);
   while (wk.has(w)) { cur++; w = addDays(w, -7); }

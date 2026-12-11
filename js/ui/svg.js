@@ -1,6 +1,7 @@
 // ui/svg.js — Petits dessins SVG : barres, courbes miniatures, anneau, radar, carte de chaleur, rose des jours.
 import { DOW, DOWL } from '../config.js';
-import { byDate, status } from '../state.js';
+import { byDate, isRest, status } from '../state.js';
+import { dayCond } from '../domain/conditions.js';
 import { addDays, longDate, shortDate, startOfWeek, today } from '../utils/date.js';
 import { esc } from '../utils/format.js';
 
@@ -79,10 +80,12 @@ export function heatSvg() {
   const WK = 20, cell = 13, gap = 3, step = cell + gap, start = addDays(startOfWeek(today()), -7 * (WK - 1)), td = today();
   const idx = byDate(); let g = '';
   for (let w = 0; w < WK; w++) for (let d = 0; d < 7; d++) {
-    const ds = addDays(start, w * 7 + d), list = idx.get(ds) || [], dn_ = list.filter(s => s.done).length, ms = list.some(s => status(s) === 'missed');
-    const fill = dn_ >= 3 ? '#F5B547' : dn_ === 2 ? '#F0541E' : dn_ === 1 ? '#8c3416' : 'rgba(255,255,255,.07)';
+    const ds = addDays(start, w * 7 + d), list = idx.get(ds) || [], act_ = list.filter(s => !isRest(s)), dn_ = act_.filter(s => s.done).length, ms = act_.some(s => status(s) === 'missed');
+    const rest = !dn_ && list.some(isRest), cn = dayCond(ds);
+    const fill = rest ? '#7C8CF8' : dn_ >= 3 ? '#F5B547' : dn_ === 2 ? '#F0541E' : dn_ === 1 ? '#8c3416' : 'rgba(255,255,255,.07)';
     const st = !dn_ && ms ? ' stroke="#FF5A5F" stroke-opacity=".7"' : (ds === td ? ' stroke="#fff"' : '');
-    g += `<rect x="${w * step}" y="${d * step}" width="${cell}" height="${cell}" rx="3.5" fill="${fill}"${st} data-a="openDay" data-d="${ds}" ${ds > td ? 'opacity=".45"' : ''}><title>${esc(longDate(ds))} : ${dn_} séance${dn_ > 1 ? 's' : ''} réalisée${dn_ > 1 ? 's' : ''}</title></rect>`;
+    g += `<rect x="${w * step}" y="${d * step}" width="${cell}" height="${cell}" rx="3.5" fill="${fill}"${st} data-a="openDay" data-d="${ds}" ${ds > td ? 'opacity=".45"' : ''}><title>${esc(longDate(ds))} : ${rest ? 'jour de repos' : `${dn_} séance${dn_ > 1 ? 's' : ''} réalisée${dn_ > 1 ? 's' : ''}`}${cn.set ? (cn.met ? ' · objectif sommeil et repas atteint' : ' · objectif sommeil et repas non atteint') : ''}</title></rect>`;
+    if (cn.set) g += `<circle cx="${w * step + cell - 3.2}" cy="${d * step + 3.2}" r="1.9" fill="${cn.met ? '#3DDC97' : '#FFB020'}" stroke="#10131a" stroke-width=".6" pointer-events="none"/>`;
   }
   return `<svg viewBox="0 0 ${WK * step - gap} ${7 * step - gap}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Séances réalisées sur les ${WK} dernières semaines">${g}</svg>`;
 }

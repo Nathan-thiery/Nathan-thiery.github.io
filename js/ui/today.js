@@ -2,6 +2,7 @@
 import { DOWL, FEEL, MONTHS } from '../config.js';
 import { act, byDate, db, getS, save, typeOf, ui } from '../state.js';
 import { sessionCard } from './cards.js';
+import { condCard } from './conditions.js';
 import { $, $$, sheetOf, showErr, val } from './dom.js';
 import { calIc, chevL, chevR, IC } from './icons.js';
 import { render } from './layout.js';
@@ -28,11 +29,11 @@ export function pageToday() {
   const head = `<header class="head" style="margin-bottom:10px"><div style="flex:1"></div><div class="head-r"><button class="icon-btn" data-a="settings" aria-label="Données et réglages">${IC.gear}</button></div></header>
     <div class="dayhead"><div><h1 class="dayname">${cap(DOWL[dow(d)])}</h1><p class="daydate">${dt.getDate()} ${MONTHS[dt.getMonth()]} ${dt.getFullYear()}${isT ? ' · aujourd’hui' : ''}</p></div>${nav}</div>`;
   let body;
-  if (!db.activities.length) body = `<div class="empty"><span>Tu n’as pas encore créé d’activité.</span><button class="btn pri" data-a="nav" data-p="plan">Commencer dans Planifier</button></div>`;
+  if (!db.activities.some(a => a.type !== 'rest')) body = `<div class="empty"><span>Tu n’as pas encore créé d’activité.</span><button class="btn pri" data-a="nav" data-p="plan">Commencer dans Planifier</button></div>`;
   else if (!list.length) body = `<div class="empty"><span>Rien de prévu ce jour-là.</span><button class="btn pri" data-a="add" data-d="${d}">Ajouter une séance</button></div>`;
   else body = `<p class="mute" style="margin-bottom:12px">${list.length} séance${list.length > 1 ? 's' : ''} prévue${list.length > 1 ? 's' : ''} · ${done} validée${done > 1 ? 's' : ''}</p>
     <div class="scards">${list.map(s => sessionCard(s, 'today')).join('')}</div><button class="btn" data-a="add" data-d="${d}">＋ Ajouter une séance ce jour</button>`;
-  return head + body;
+  return head + condCard(d) + body;
 }
 
 function validateModal(id) {

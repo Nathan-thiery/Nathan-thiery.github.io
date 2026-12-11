@@ -1,6 +1,6 @@
 // ui/curves.js — Page Courbes (évolutions par activité et par exercice).
 import { DOWL, EXM } from '../config.js';
-import { act, db, sportOf, ui } from '../state.js';
+import { act, db, isRest, sportOf, ui } from '../state.js';
 import { periodRange } from '../domain/period.js';
 import { bucketPts, bucketVals, exoIndex, exoKg, weekdayCounts } from '../domain/stats.js';
 import { nodata } from './blocks.js';
@@ -23,7 +23,7 @@ export const CH = [
  */
 export function cx() {
   const { unit, anchor } = ui.per, [rs, re] = periodRange(unit, anchor);
-  return { unit, rs, re, ss: db.sessions.filter(s => s.date >= rs && s.date <= re), buckets: makeBuckets(rs, re, unit), per: unit === 'week' ? 'jour' : 'semaine',
+  return { unit, rs, re, ss: db.sessions.filter(s => s.date >= rs && s.date <= re && !isRest(s)), buckets: makeBuckets(rs, re, unit), per: unit === 'week' ? 'jour' : 'semaine',
     dacts: db.activities.filter(a => a.type === 'distance'), ract: db.activities.filter(a => a.type === 'distance' && sportOf(a.id) === 'run'), pacts: db.activities.filter(a => a.type === 'perf') };
 }
 

@@ -1,5 +1,5 @@
 // ui/cards.js — Cartes et lignes HTML : séance, résultat, activité, record, variation.
-import { FEEL, ST, TYPES } from '../config.js';
+import { FEEL, ST, TYPE_LABELS } from '../config.js';
 import { act, sportOf, status } from '../state.js';
 import { IC } from './icons.js';
 import { dn, today } from '../utils/date.js';
@@ -37,12 +37,13 @@ function exoText(e) {
  * @returns {string} HTML.
  */
 export function sessionCard(s, ctx) {
-  const a = act(s.actId), st = status(s);
-  const meta = [TYPES[a.type]];
+  const a = act(s.actId), st = status(s), rest = a.type === 'rest';
+  const meta = [TYPE_LABELS[a.type]];
   if (a.type === 'distance' && s.km != null) meta.push(`${nf(s.km)} km prévus`);
   if (s.seriesId) meta.push('Récurrente');
   let actions = '';
-  if (ctx === 'today') {
+  if (rest) actions = `<button class="btn sm" data-a="editS" data-id="${s.id}">Modifier</button>`;
+  else if (ctx === 'today') {
     actions = s.done
       ? `<button class="btn sm" data-a="validate" data-id="${s.id}">Modifier les données</button><button class="btn sm ghost" data-a="unvalidate" data-id="${s.id}">Annuler la validation</button><button class="btn sm ghost" data-a="editS" data-id="${s.id}">Modifier la séance</button>`
       : `<button class="btn pri" data-a="validate" data-id="${s.id}">Valider la séance</button><button class="btn ghost" data-a="editS" data-id="${s.id}">Modifier</button>`;
@@ -50,9 +51,9 @@ export function sessionCard(s, ctx) {
     actions = `<button class="btn sm" data-a="editS" data-id="${s.id}">Modifier</button>`;
   }
   return `<article class="scard st-${st}" style="--c:${a.color}">
-    <div class="scard-top"><h3>${a.id ? `<button class="lnk" data-a="detail" data-k="act" data-v="${a.id}">${esc(a.name)}</button>` : esc(a.name)}</h3><span class="tag ${st}">${s.done ? '✔ ' : ''}${ST[st]}</span></div>
+    <div class="scard-top"><h3>${a.id && !rest ? `<button class="lnk" data-a="detail" data-k="act" data-v="${a.id}">${esc(a.name)}</button>` : esc(a.name)}</h3><span class="tag ${rest ? 'rest' : st}">${rest ? 'Repos' : (s.done ? '✔ ' : '') + ST[st]}</span></div>
     <div class="smeta">${meta.map(esc).join('<span>·</span>')}</div>
-    ${s.info ? `<div class="sinfo">${esc(s.info)}</div>` : '<div class="mute">Pas de détail pour cette séance.</div>'}
+    ${s.info ? `<div class="sinfo">${esc(s.info)}</div>` : rest ? '<div class="mute">Récupération : ce jour compte comme validé.</div>' : '<div class="mute">Pas de détail pour cette séance.</div>'}
     ${resultHtml(s)}
     <div class="btns">${actions}</div></article>`;
 }
@@ -64,7 +65,9 @@ export function sessionCard(s, ctx) {
  * @returns {string} HTML.
  */
 export function chipHtml(s) {
-  const a = act(s.actId), st = status(s), mark = st === 'done' ? '✔ ' : st === 'missed' ? '✕ ' : '';
+  const a = act(s.actId), st = status(s);
+  if (a.type === 'rest') return `<span class="chip st-rest" style="--c:${a.color};--ink:${ink(a.color)}" title="Jour de repos">Repos</span>`;
+  const mark = st === 'done' ? '✔ ' : st === 'missed' ? '✕ ' : '';
   return `<span class="chip st-${st}" style="--c:${a.color};--ink:${ink(a.color)}" title="${esc(a.name)} – ${ST[st]}">${mark}${esc(a.name)}</span>`;
 }
 

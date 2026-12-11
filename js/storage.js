@@ -1,11 +1,17 @@
 // storage.js — lecture/écriture du localStorage, validation et migrations du schéma.
-import { APP_PREFIX, LEGACY_KEY, SCHEMA_VERSION, SPORTS, TYPES } from './config.js';
+import { APP_PREFIX, LEGACY_KEY, REST_COLOR, REST_ID, SCHEMA_VERSION, SPORTS, TYPES } from './config.js';
 
 const KEY = `${APP_PREFIX}:data`;
 
 /** @returns {import('./state.js').AppData} Données vides (premier lancement ou données illisibles). */
 function defaultData() {
-  return { v: 1, activities: [], sessions: [], series: [] };
+  return ensureRest({ v: 1, activities: [], sessions: [], series: [], days: {} });
+}
+
+/** Ajoute l'activité intégrée « Jour de repos » si elle manque. */
+function ensureRest(data) {
+  if (!data.activities.some(a => a.id === REST_ID)) data.activities.push({ id: REST_ID, name: 'Jour de repos', color: REST_COLOR, type: 'rest' });
+  return data;
 }
 
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -33,6 +39,7 @@ function cleanResult(r) {
  * Les identifiants, dates, couleurs et types sont contrôlés car ils sont insérés dans des attributs HTML :
  * un élément invalide est ignoré (séance, activité) ou remplacé par une valeur sûre (couleur, type).
  * @param {*} r - Données brutes (objet issu de JSON.parse).
+ * Ajoute aussi l'activité « Jour de repos » et les conditions quotidiennes (`days`) si elles manquent.
  * @returns {import('./state.js').AppData|null} Données propres, ou null si la forme générale est invalide.
  */
 export function sanitize(r) {
@@ -41,7 +48,7 @@ export function sanitize(r) {
     ...a,
     name: String(a.name ?? '').slice(0, 100),
     color: typeof a.color === 'string' && COLOR_RE.test(a.color) ? a.color : '#9aa7b8',
-    type: Object.hasOwn(TYPES, a.type) ? a.type : 'other'
+    type: a.id === REST_ID ? 'rest' : Object.hasOwn(TYPES, a.type) ? a.type : 'other'
   })).map(a => { if (a.type === 'distance') a.sport = Object.hasOwn(SPORTS, a.sport) ? a.sport : 'run'; else delete a.sport; return a; });
   const sessions = r.sessions.filter(s => isObj(s) && isId(s.id) && typeof s.date === 'string' && DATE_RE.test(s.date) && isId(s.actId)).map(s => ({
     ...s,
@@ -53,7 +60,12 @@ export function sanitize(r) {
     ...x,
     days: Array.isArray(x.days) ? x.days.filter(d => Number.isInteger(d) && d >= 0 && d <= 6) : []
   }));
-  return { ...r, activities, sessions, series };
+  const days = {};
+  if (isObj(r.days)) Object.keys(r.days).forEach(d => {
+    const c = r.days[d];
+    if (DATE_RE.test(d) && isObj(c)) days[d] = { sleep: num(c.sleep), meals: num(c.meals) };
+  });
+  return ensureRest({ ...r, activities, sessions, series, days });
 }
 
 /** Lit une clé et renvoie son JSON, ou null si absente ou illisible. */
