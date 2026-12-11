@@ -4,6 +4,13 @@ import { byDate, status } from '../state.js';
 import { addDays, longDate, shortDate, startOfWeek, today } from '../utils/date.js';
 import { esc } from '../utils/format.js';
 
+/**
+ * Petit histogramme.
+ *
+ * @param {number[]} vals - Valeurs.
+ * @param {string} cls - Classe CSS.
+ * @returns {string} HTML.
+ */
 export function sparkBars(vals, cls = 'spark') {
   const n = vals.length, mx = Math.max(0, ...vals);
   if (!n || !mx) return '';
@@ -11,6 +18,13 @@ export function sparkBars(vals, cls = 'spark') {
   return `<svg class="${cls}" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">${vals.map((v, i) => { const hh = Math.max(1.5, v / mx * h); return `<rect x="${(i * (bw + gap)).toFixed(2)}" y="${(h - hh).toFixed(2)}" width="${bw.toFixed(2)}" height="${hh.toFixed(2)}" rx="${Math.min(2, bw / 2).toFixed(2)}" fill="${i === n - 1 ? '#F5B547' : 'rgba(240,84,30,.78)'}"/>`; }).join('')}</svg>`;
 }
 
+/**
+ * Courbe miniature.
+ *
+ * @param {Array} pts - Points {d, v}.
+ * @param {Function} fmtv - Formatage d'une valeur.
+ * @returns {string} SVG.
+ */
 export function miniLine(pts, fmtv) {
   if (!pts.length) return '';
   const W = 320, H = 100, p = 12, vs = pts.map(q => q.v), lo = Math.min(...vs), hi = Math.max(...vs), rg = (hi - lo) || 1;
@@ -21,11 +35,23 @@ export function miniLine(pts, fmtv) {
     ${(pts.length <= 18 ? pts : []).map((q, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(q.v).toFixed(1)}" r="3.5" fill="#1a110d" stroke="#F5B547" stroke-width="2"><title>${esc(shortDate(q.d))} : ${esc(fmtv(q.v))}</title></circle>`).join('')}</svg>`;
 }
 
+/**
+ * Anneau de progression.
+ *
+ * @param {number} frac - Proportion entre 0 et 1.
+ * @returns {string} SVG.
+ */
 export function ringSvg(frac) {
   const r = 15, C = 2 * Math.PI * r, f = frac == null ? 0 : Math.max(0, Math.min(1, frac));
   return `<svg class="ring" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="${r}" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="5"/><circle cx="20" cy="20" r="${r}" fill="none" stroke="#F5B547" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(C * f).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 20 20)"/></svg>`;
 }
 
+/**
+ * Radar à plusieurs axes.
+ *
+ * @param {Array} axes - Axes avec leur valeur (0 à 1) et leur libellé.
+ * @returns {string} SVG.
+ */
 export function radarSvg(axes) {
   const W = 420, H = 330, cx = W / 2, cy = 166, R = 108, n = axes.length;
   const ang = i => -Math.PI / 2 + i * 2 * Math.PI / n, P = (i, r) => [cx + r * Math.cos(ang(i)), cy + r * Math.sin(ang(i))];
@@ -44,6 +70,11 @@ export function radarSvg(axes) {
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Radar des indicateurs de la période">${g}</svg>`;
 }
 
+/**
+ * Carte de chaleur des 20 dernières semaines.
+ *
+ * @returns {string} SVG.
+ */
 export function heatSvg() {
   const WK = 20, cell = 13, gap = 3, step = cell + gap, start = addDays(startOfWeek(today()), -7 * (WK - 1)), td = today();
   const idx = byDate(); let g = '';
@@ -56,6 +87,12 @@ export function heatSvg() {
   return `<svg viewBox="0 0 ${WK * step - gap} ${7 * step - gap}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Séances réalisées sur les ${WK} dernières semaines">${g}</svg>`;
 }
 
+/**
+ * Rose des jours de la semaine.
+ *
+ * @param {number[]} cnt - Séances par jour (lundi en premier).
+ * @returns {string} SVG.
+ */
 export function roseSvg(cnt) {
   const W = 340, H = 310, cx = 170, cy = 154, R = 112;
   const tot = cnt.map(a => a.reduce((t, x) => t + x.v, 0)), mx = Math.max(1, ...tot);

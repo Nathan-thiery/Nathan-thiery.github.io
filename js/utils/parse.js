@@ -1,10 +1,27 @@
 // utils/parse.js — lecture des valeurs saisies (nombres, entiers, durées).
 
+/**
+ * Lit un nombre décimal (virgule acceptée).
+ *
+ * @param {*} v - Saisie.
+ * @returns {number|null} Nombre positif ou nul, sinon null.
+ */
 export const parseNum = v => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) || n < 0 ? null : n; };
 
+/**
+ * Lit un entier strictement positif.
+ *
+ * @param {*} v - Saisie.
+ * @returns {number|null} Entier, sinon null.
+ */
 export const parseInt0 = v => { const s = String(v).trim(); if (!/^\d+$/.test(s)) return null; const n = parseInt(s, 10); return n > 0 ? n : null; };
 
-// Durées : « 1:23:45 », « 45:10 » (min:s) ou un nombre seul = minutes. Résultat en secondes.
+/**
+ * Lit une durée : « 1:23:45 », « 45:10 » (min:s) ou un nombre seul = minutes.
+ *
+ * @param {*} v - Saisie.
+ * @returns {number|null} Secondes ; null si vide ; NaN si invalide.
+ */
 export function parseDur(v) {
   const s = String(v).trim().replace(',', '.'); if (!s) return null;
   const p = s.split(':');

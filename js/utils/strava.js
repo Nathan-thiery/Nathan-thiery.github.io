@@ -1,9 +1,6 @@
 // utils/strava.js — lecture de l’export CSV Strava (activités de course à pied).
 import { pad } from './format.js';
 
-// =====================================================================
-// Import Strava (activities.csv de l’export de données Strava)
-// =====================================================================
 function parseCSV(text) {
   text = text.replace(/^﻿/, '');
   const first = text.slice(0, text.indexOf('\n') >= 0 ? text.indexOf('\n') : text.length);
@@ -21,6 +18,12 @@ function parseCSV(text) {
   return rows;
 }
 
+/**
+ * Texte sans accents, en minuscules, pour comparer des intitulés.
+ *
+ * @param {*} s - Texte.
+ * @returns {string} Texte normalisé.
+ */
 export const norm = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[’`]/g, "'").trim();
 
 const MON = { jan: 0, janv: 0, feb: 1, fev: 1, febr: 1, mar: 2, mars: 2, apr: 3, avr: 3, may: 4, mai: 4, jun: 5, juin: 5, jul: 6, juil: 6, juillet: 6, aug: 7, aou: 7, sep: 8, sept: 8, oct: 9, nov: 10, dec: 11 };
@@ -38,6 +41,12 @@ function stravaDate(v) {
 
 const sNum = v => { const n = parseFloat(String(v).replace(/\s/g, '').replace(',', '.')); return isNaN(n) ? null : n; };
 
+/**
+ * Lit l'export CSV de Strava et garde les courses à pied.
+ *
+ * @param {string} text - Contenu de activities.csv.
+ * @returns {{runs: Array, total: number}} Courses trouvées et nombre de lignes lues.
+ */
 export function parseStrava(text) {
   const rows = parseCSV(text); if (rows.length < 2) throw new Error('vide');
   const H = rows[0].map(norm), all = re => H.map((h, i) => re.test(h) ? i : -1).filter(i => i >= 0);

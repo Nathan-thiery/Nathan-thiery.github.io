@@ -3,6 +3,13 @@ import { act, db, status, typeOf } from '../state.js';
 import { addDays, dn, dow, startOfWeek, today } from '../utils/date.js';
 import { fmtClock, fmtPace, nf } from '../utils/format.js';
 
+/**
+ * Statistiques des séances d'une période : comptes par statut, km, temps, dénivelé, charges soulevées…
+ *
+ * @param {string} rs - Premier jour.
+ * @param {string} re - Dernier jour.
+ * @returns {Object} Totaux et listes dérivées de la période.
+ */
 export function pstats(rs, re) {
   const ss = db.sessions.filter(s => s.date >= rs && s.date <= re);
   const o = { n: ss.length, done: 0, missed: 0, todo: 0, km: 0, time: 0, dplus: 0, kg: 0, pk: 0, pt: 0, fs: 0, fn: 0, byAct: new Map() };
@@ -18,6 +25,11 @@ export function pstats(rs, re) {
   return o;
 }
 
+/**
+ * Série de semaines consécutives avec au moins une séance validée.
+ *
+ * @returns {{cur: number, best: number, wk: Set<string>}} Série en cours, meilleure série et semaines actives (lundis).
+ */
 export function streak() {
   const wk = new Set(db.sessions.filter(s => s.done).map(s => startOfWeek(s.date)));
   let cur = 0, w = startOfWeek(today());
@@ -28,8 +40,20 @@ export function streak() {
   return { cur, best, wk };
 }
 
+/**
+ * Taux de séances tenues.
+ *
+ * @param {{done: number, missed: number}} c - Comptes de séances réalisées et manquées.
+ * @returns {number|null} Proportion entre 0 et 1, ou null s'il n'y a rien à mesurer.
+ */
 export const rateOf = c => { const p = c.done + c.missed; return p ? c.done / p : null; };
 
+/**
+ * Résumé d'une séance validée en une ligne (distance · temps · allure, exercices, quantité ou note).
+ *
+ * @param {Session} s - Séance.
+ * @returns {string} Texte court.
+ */
 export const sessSummary = s => {
   const r = s.result || {}, ty = typeOf(s.actId);
   if (ty === 'distance') return [r.km != null ? nf(r.km) + ' km' : '', r.time ? fmtClock(r.time) : '', r.km && r.time ? fmtPace(r.km, r.time) + ' /km' : ''].filter(Boolean).join(' · ') || 'Séance validée';
@@ -38,12 +62,23 @@ export const sessSummary = s => {
   return r.note ? r.note.slice(0, 40) : 'Séance validée';
 };
 
+/**
+ * Nombre de séances par jour de la semaine.
+ *
+ * @param {Session[]} ss - Séances à compter.
+ * @returns {number[]} Sept compteurs, lundi en premier.
+ */
 export function weekdayCounts(ss) {
   const cnt = Array.from({ length: 7 }, () => new Map());
   ss.filter(s => s.done).forEach(s => { const m = cnt[dow(s.date)]; m.set(s.actId, (m.get(s.actId) || 0) + 1); });
   return cnt.map(m => [...m].map(([id, v]) => ({ color: act(id).color, name: act(id).name, v })));
 }
 
+/**
+ * Index des exercices de musculation saisis, avec leurs séances.
+ *
+ * @returns {Array} Un élément par exercice (nom normalisé).
+ */
 export function exoIndex() {
   const m = new Map();
   db.sessions.filter(s => s.done && s.result && typeOf(s.actId) === 'perf').forEach(s => (s.result.exos || []).forEach(e => {
@@ -55,6 +90,16 @@ export function exoIndex() {
   return m;
 }
 
+/**
+ * Valeurs d'une série par tranche de période, pour un graphique.
+ *
+ * @param {Array} buckets - Tranches (voir makeBuckets).
+ * @param {Session[]} list - Séances à agréger.
+ * @param {Function} fn - Valeur d'une séance.
+ * @param {boolean} cumul - Cumule les valeurs.
+ * @param {boolean} skipFuture - Ignore les tranches à venir.
+ * @returns {Array} Points {d, v}.
+ */
 export function bucketPts(buckets, list, fn, cumul, skipFuture) {
   const td = today(), pts = []; let acc = 0;
   buckets.forEach(b => {
@@ -65,6 +110,18 @@ export function bucketPts(buckets, list, fn, cumul, skipFuture) {
   return pts;
 }
 
+/**
+ * Écart moyen, en jours, entre des dates d'entraînement.
+ *
+ * @param {string[]} dates - Dates (doublons ignorés).
+ * @returns {number|null} Jours, ou null s'il y a moins de deux dates.
+ */
 export function avgGap(dates) { const ds = [...new Set(dates)].sort(); if (ds.length < 2) return null; return (dn(ds[ds.length - 1]) - dn(ds[0])) / (ds.length - 1); }
 
+/**
+ * Tonnage d'un exercice (séries × répétitions × charge).
+ *
+ * @param {{s?: number, r?: number, k?: number}} e - Exercice saisi.
+ * @returns {number} Kilos soulevés, 0 si répétitions ou charge manquent.
+ */
 export const exoKg = e => (e.k != null && e.r != null) ? (e.s || 1) * e.r * e.k : 0;

@@ -10,6 +10,11 @@ import { makeBuckets, shortDate } from '../utils/date.js';
 import { esc, fmtDur, fmtPace, nf } from '../utils/format.js';
 import { norm } from '../utils/strava.js';
 
+/**
+ * Page Stats : tableau de bord de la période.
+ *
+ * @returns {string} HTML de la page.
+ */
 export function pageStats() {
   const { unit, anchor } = ui.per, [rs, re] = periodRange(unit, anchor), c = pstats(rs, re);
   const pr = prevRange(unit, anchor), p = pr ? pstats(pr[0], pr[1]) : null;

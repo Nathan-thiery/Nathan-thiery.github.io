@@ -3,10 +3,43 @@ import { PAL } from './config.js';
 import { today } from './utils/date.js';
 import { load, save as persist } from './storage.js';
 
-/** Données de l'utilisateur. Lecture seule depuis l'extérieur : pour remplacer l'objet, utiliser setDb(). */
+/**
+ * @typedef {Object} Activity
+ * @property {string} id - Identifiant unique.
+ * @property {string} name - Nom affiché.
+ * @property {string} color - Couleur #rrggbb.
+ * @property {'distance'|'perf'|'qty'|'other'} type - Type de suivi (km, exercices, quantité, libre).
+ */
+
+/**
+ * @typedef {Object} Session
+ * @property {string} id - Identifiant unique.
+ * @property {string} date - Jour prévu (AAAA-MM-JJ).
+ * @property {string} actId - Identifiant de l'activité.
+ * @property {string} [info] - Indication libre.
+ * @property {number} [km] - Distance prévue.
+ * @property {string|null} [seriesId] - Série récurrente d'appartenance.
+ * @property {boolean} done - Séance validée.
+ * @property {string} [strava] - Clé d'import Strava (évite les doublons).
+ * @property {Object} [result] - Résultat saisi à la validation (km, time, dplus, dminus, exos, qty, feeling, note).
+ */
+
+/**
+ * @typedef {Object} AppData
+ * @property {number} v - Version du format des données (1).
+ * @property {Activity[]} activities
+ * @property {Session[]} sessions
+ * @property {{id: string, days: number[]}[]} series - Séries de séances récurrentes (jours 0 = lundi).
+ */
+
+/** Données de l'utilisateur. Lecture seule depuis l'extérieur : pour remplacer l'objet, utiliser setDb().
+ * @type {AppData} */
 export let db = load();
 
-/** Remplace l'ensemble des données (import, « Tout effacer »). */
+/**
+ * Remplace l'ensemble des données (import, « Tout effacer »).
+ * @param {AppData} next
+ */
 export function setDb(next) { db = next; }
 
 const t0 = new Date();
@@ -28,20 +61,33 @@ export function onSaveError(fn) { saveErrorHandler = fn; }
 /** Enregistre db ; en cas d'échec, appelle le gestionnaire défini par onSaveError(). */
 export function save() { if (!persist(db)) saveErrorHandler(); }
 
+/** @param {string} id @returns {Session|undefined} Séance d'identifiant donné. */
 export const getS = id => db.sessions.find(s => s.id === id);
+/** @param {string} id @returns {Activity|undefined} Activité d'identifiant donné. */
 export const getA = id => db.activities.find(a => a.id === id);
+/** @param {string} id @returns {Activity} Activité, ou une activité factice « supprimée » si elle n'existe plus. */
 export const act = id => getA(id) || { id: '', name: 'Activité supprimée', color: '#9aa7b8', type: 'other' };
+/** @param {Session} s @returns {'done'|'missed'|'todo'} Réalisée, non réalisée (date passée) ou à faire. */
 export const status = s => s.done ? 'done' : (s.date < today() ? 'missed' : 'todo');
+/** @param {string} id @returns {string|undefined} Type de l'activité. */
 export const typeOf = id => (getA(id) || {}).type;
+/**
+ * Trie des séances dans l'ordre des activités.
+ * @param {Session[]} list
+ * @returns {Session[]} Copie triée.
+ */
 export function sortedSessions(list) {
   const order = new Map(db.activities.map((a, i) => [a.id, i]));
   return list.slice().sort((a, b) => (order.get(a.actId) ?? 99) - (order.get(b.actId) ?? 99));
 }
+/** @returns {Map<string, Session[]>} Séances regroupées par date, triées par activité. */
 export function byDate() {
   const m = new Map();
   db.sessions.forEach(s => { if (!m.has(s.date)) m.set(s.date, []); m.get(s.date).push(s); });
   m.forEach((v, k) => m.set(k, sortedSessions(v)));
   return m;
 }
+/** Retire les séries qui n'ont plus aucune séance. */
 export function cleanSeries() { const alive = new Set(db.sessions.map(s => s.seriesId).filter(Boolean)); db.series = db.series.filter(x => alive.has(x.id)); }
+/** @returns {string} Première couleur de la palette non utilisée (au hasard si toutes le sont). */
 export function freeColor() { const used = new Set(db.activities.map(a => a.color)); return PAL.find(c => !used.has(c)) || PAL[Math.floor(Math.random() * PAL.length)]; }

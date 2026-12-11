@@ -10,6 +10,11 @@ import { planForm, updatePreview } from './plan.js';
 import { addDays, dow, fmt, longDate, parse, startOfWeek, today } from '../utils/date.js';
 import { cap, esc, ink, pad } from '../utils/format.js';
 
+/**
+ * Page Calendrier (vue mois ou année).
+ *
+ * @returns {string} HTML de la page.
+ */
 export function pageCalendar() {
   const { view, y, m } = ui.cal, idx = byDate(), td = today();
   const label = view === 'month' ? `${cap(MONTHS[m])} ${y}` : String(y);

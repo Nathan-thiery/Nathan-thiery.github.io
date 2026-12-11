@@ -10,6 +10,11 @@ import { addDays, dow, longDate, parse, today } from '../utils/date.js';
 import { cap, esc, fmtClock } from '../utils/format.js';
 import { parseDur, parseInt0, parseNum } from '../utils/parse.js';
 
+/**
+ * Page Jour : séances du jour sélectionné.
+ *
+ * @returns {string} HTML de la page.
+ */
 export function pageToday() {
   const d = ui.day, list = byDate().get(d) || [], isT = d === today();
   const done = list.filter(s => s.done).length;

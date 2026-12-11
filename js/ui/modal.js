@@ -6,8 +6,18 @@ export const modals = [];
 
 let skipPop = 0;
 
+/**
+ * Ouvre une fenêtre modale (ajoutée à la pile et à l'historique du navigateur).
+ *
+ * @param {{build: Function, mount?: Function, onOk?: Function}} m - Description : build() renvoie le HTML, mount(sheet) branche le contenu.
+ */
 export function openModal(m) { modals.push(m); try { history.pushState({ m: modals.length }, ''); } catch (e) {} renderModals(); }
 
+/**
+ * Ferme les n dernières fenêtres modales.
+ *
+ * @param {number} n - Nombre de fenêtres à fermer.
+ */
 export function closeModal(n = 1) {
   if (!modals.length) return;
   n = Math.min(n, modals.length);
@@ -16,6 +26,9 @@ export function closeModal(n = 1) {
   try { skipPop++; history.go(-n); } catch (e) { skipPop--; }
 }
 
+/**
+ * Affiche la modale du dessus de la pile, ou vide la zone s'il n'y en a plus.
+ */
 export function renderModals() {
   const host = $('#modal');
   if (!modals.length) { host.innerHTML = ''; document.body.classList.remove('lock'); return; }
@@ -27,6 +40,11 @@ export function renderModals() {
   sheet.focus({ preventScroll: true });
 }
 
+/**
+ * Ouvre une demande de confirmation.
+ *
+ * @param {{title: string, text: string, ok?: string, danger?: boolean, onOk: Function}} opts - Titre, texte (HTML de confiance), libellé du bouton, style danger et action à confirmer.
+ */
 export function confirmModal({ title, text, ok = 'Confirmer', danger = false, onOk }) {
   openModal({
     build: () => `<div class="mh"><h2>${esc(title)}</h2></div><p>${text}</p>
@@ -35,6 +53,11 @@ export function confirmModal({ title, text, ok = 'Confirmer', danger = false, on
   });
 }
 
+/**
+ * Affiche une brève notification.
+ *
+ * @param {string} msg - Texte (affiché en texte brut).
+ */
 export function toast(msg) {
   const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg;
   $('#toast').replaceChildren(el); setTimeout(() => el.remove(), 2600);

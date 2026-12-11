@@ -8,6 +8,13 @@ import { addDays, dn, dow, genDates, shortDate, today } from '../utils/date.js';
 import { esc, uid } from '../utils/format.js';
 import { parseNum } from '../utils/parse.js';
 
+/**
+ * Formulaire de planification d'une ou plusieurs séances.
+ *
+ * @param {string} date - Date proposée.
+ * @param {boolean} forceDefaults - Ignore les choix mémorisés.
+ * @returns {string} HTML.
+ */
 export function planForm(date, forceDefaults) {
   const d = ui.pd, t = today();
   const dt = date || t;
@@ -31,6 +38,11 @@ export function planForm(date, forceDefaults) {
     <button class="btn pri block" data-a="addSessions">Ajouter au planning</button></div>`;
 }
 
+/**
+ * Met à jour l'aperçu du nombre de séances créées par un formulaire de planification.
+ *
+ * @param {Element} root - Formulaire `.planform`.
+ */
 export function updatePreview(root) {
   const p = $('.preview', root); if (!p) return;
   if (root.dataset.mode !== 'rec') { p.textContent = ''; return; }
@@ -47,6 +59,11 @@ function recDates(root) {
   return genDates(start, days, end);
 }
 
+/**
+ * Page Planifier : activités et formulaire de planification.
+ *
+ * @returns {string} HTML de la page.
+ */
 export function pagePlan() {
   const acts = db.activities.map(a => {
     const n = db.sessions.filter(s => s.actId === a.id).length;

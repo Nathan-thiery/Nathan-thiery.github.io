@@ -7,6 +7,11 @@ import { pageHead } from './layout.js';
 import { parse, shortDate } from '../utils/date.js';
 import { esc, fmtClock, fmtPace, nf } from '../utils/format.js';
 
+/**
+ * Page PR : records personnels.
+ *
+ * @returns {string} HTML de la page.
+ */
 export function pagePR() {
   const done = db.sessions.filter(s => s.done && s.result);
   const blocks = [];

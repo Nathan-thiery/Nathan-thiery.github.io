@@ -3,7 +3,7 @@ import { APP_PREFIX, LEGACY_KEY, SCHEMA_VERSION } from './config.js';
 
 const KEY = `${APP_PREFIX}:data`;
 
-/** @returns {object} Données vides (premier lancement ou données illisibles). */
+/** @returns {import('./state.js').AppData} Données vides (premier lancement ou données illisibles). */
 function defaultData() {
   return { v: 1, activities: [], sessions: [], series: [] };
 }
@@ -26,7 +26,7 @@ const migrations = {};
  * Charge les données sauvegardées, migrées vers la version courante.
  * Reprend au passage les données de l'ancienne clé « cadence.v1 » : elles sont
  * recopiées sous la nouvelle clé, puis l'ancienne n'est supprimée qu'après une écriture réussie.
- * @returns {object} Données valides, ou l'état par défaut si absentes ou corrompues.
+ * @returns {import('./state.js').AppData} Données valides, ou l'état par défaut si absentes ou corrompues.
  */
 export function load() {
   const env = readJSON(KEY);
@@ -43,7 +43,7 @@ export function load() {
 
 /**
  * Sauvegarde les données.
- * @param {object} data
+ * @param {import('./state.js').AppData} data
  * @returns {boolean} false si l'écriture a échoué (quota, navigation privée).
  */
 export function save(data) {

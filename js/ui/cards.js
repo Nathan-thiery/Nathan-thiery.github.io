@@ -29,6 +29,13 @@ function exoText(e) {
   return bits.join(' · ');
 }
 
+/**
+ * Carte d'une séance.
+ *
+ * @param {Session} s - Séance.
+ * @param {string} ctx - Contexte d'affichage (« today », « day »…) qui détermine les boutons.
+ * @returns {string} HTML.
+ */
 export function sessionCard(s, ctx) {
   const a = act(s.actId), st = status(s);
   const meta = [TYPES[a.type]];
@@ -50,18 +57,49 @@ export function sessionCard(s, ctx) {
     <div class="btns">${actions}</div></article>`;
 }
 
+/**
+ * Pastille d'une séance dans le calendrier.
+ *
+ * @param {Session} s - Séance.
+ * @returns {string} HTML.
+ */
 export function chipHtml(s) {
   const a = act(s.actId), st = status(s), mark = st === 'done' ? '✔ ' : st === 'missed' ? '✕ ' : '';
   return `<span class="chip st-${st}" style="--c:${a.color};--ink:${ink(a.color)}" title="${esc(a.name)} – ${ST[st]}">${mark}${esc(a.name)}</span>`;
 }
 
+/**
+ * Vignette de record cliquable.
+ *
+ * @param {string} label - Intitulé.
+ * @param {string} main - Valeur principale.
+ * @param {string} sub - Texte secondaire.
+ * @param {string} detail - Attributs data-* qui ouvrent la mini-page.
+ * @returns {string} HTML.
+ */
 export function prCard(label, main, sub, detail) {
   const click = main && detail ? `role="button" tabindex="0" data-a="detail" data-k="pr" data-v="${detail}"` : '';
   return `<div class="pr ${main ? '' : 'none'}" ${click}>${click ? `<span class="go">${IC.out}</span>` : ''}<span class="pl">${label}</span><strong>${main || '—'}</strong><small>${sub || 'Pas encore de record'}</small></div>`;
 }
 
+/**
+ * Ligne d'activité avec sa jauge.
+ *
+ * @param {string} id - Identifiant d'activité.
+ * @param {number} n - Valeur.
+ * @param {number} tot - Total de référence.
+ * @param {string} label - Texte affiché.
+ * @returns {string} HTML.
+ */
 export const actRow = (id, n, tot, label) => { const a = act(id); return `<div class="arow" style="--c:${a.color}" role="button" tabindex="0" data-a="detail" data-k="act" data-v="${id}"><i class="dot"></i><b>${esc(a.name)}</b><span>${label}</span><div class="meter"><i style="width:${tot ? n / tot * 100 : 0}%"></i></div><span class="go">${IC.out}</span></div>`; };
 
+/**
+ * Variation en pourcentage par rapport à la période précédente.
+ *
+ * @param {number} cur - Valeur actuelle.
+ * @param {number} prev - Valeur précédente.
+ * @returns {string} Pastille HTML, ou chaîne vide si la comparaison n'a pas de sens.
+ */
 export function delta(cur, prev) {
   if (prev == null || !(prev > 0)) return '';
   const p = Math.round((cur - prev) / prev * 100);

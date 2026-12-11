@@ -10,7 +10,13 @@ import { esc } from '../utils/format.js';
 
 export const chartStore = {};
 
-// o : { rs, re, series:[{name,color,dashed,pts:[{d,v}]}], fmt, zero, fixed, label }
+/**
+ * Graphique en courbes.
+ *
+ * @param {string} id - Identifiant du graphique.
+ * @param {Object} o - Options : rs, re, series, fmt, zero, fixed, label.
+ * @returns {string} HTML.
+ */
 export function lineChart(id, o) {
   const series = o.series.filter(s => s.pts.length);
   if (!series.length) { delete chartStore[id]; return ''; }
@@ -48,6 +54,11 @@ export function lineChart(id, o) {
   return `<div class="chartbox" data-id="${id}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label)}"><defs>${defs}</defs>${g}</svg><div class="tip" hidden></div></div><div class="lgline">${lg}</div>`;
 }
 
+/**
+ * Branche l'interaction (survol) des graphiques en courbes.
+ *
+ * @param {ParentNode} root - Conteneur.
+ */
 export function bindCharts(root = document) {
   $$('.chartbox[data-id]', root).forEach(box => {
     const c = chartStore[box.dataset.id]; if (!c || box._b) return; box._b = 1;
@@ -73,6 +84,15 @@ export function bindCharts(root = document) {
 
 let distCtx = null;
 
+/**
+ * Barres empilées par activité sur la période.
+ *
+ * @param {string} rs - Premier jour.
+ * @param {string} re - Dernier jour.
+ * @param {string} unit - Type de période.
+ * @param {Session[]} ss - Séances.
+ * @returns {string} HTML.
+ */
 export function buildDist(rs, re, unit, ss) {
   const done = ss.filter(s => s.done);
   if (!done.length) { distCtx = null; return nodata('Aucune séance validée sur cette période.'); }
@@ -98,6 +118,11 @@ export function buildDist(rs, re, unit, ss) {
   return `<div class="distbox"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Séances réalisées par ${unit === 'week' ? 'jour' : 'semaine'}">${g}</svg><div class="tip" hidden></div></div><div class="lgline">${lg}</div>`;
 }
 
+/**
+ * Branche l'interaction (survol) des barres empilées.
+ *
+ * @param {ParentNode} root - Conteneur.
+ */
 export function bindDist(root = document) {
   const box = $('.distbox', root); if (!box || !distCtx || box._b) return; box._b = 1;
   const svg = $('svg', box), tip = $('.tip', box), hov = $('.hov', svg), c = distCtx;

@@ -20,10 +20,21 @@ function renderNav() {
     Object.entries(PAGES).map(([k, n]) => `<button class="navb" data-a="nav" data-p="${k}" ${ui.page === k ? 'aria-current="page"' : ''}>${IC[k]}<span>${n}</span></button>`).join('');
 }
 
+/**
+ * En-tête d'une page.
+ *
+ * @param {string} title - Titre (HTML de confiance).
+ * @param {string} sub - Sous-titre.
+ * @param {string} right - HTML placé à droite.
+ * @returns {string} HTML de l'en-tête.
+ */
 export function pageHead(title, sub = '', right = '') {
   return `<header class="head"><div><div class="crumb">Cadence<i>›</i>${esc(PAGES[ui.page])}</div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div><div class="head-r">${right}<button class="icon-btn" data-a="settings" aria-label="Données et réglages">${IC.gear}</button></div></header>`;
 }
 
+/**
+ * Redessine la page courante et les modales ouvertes.
+ */
 export function render() {
   if (ui.lastToday !== today()) { if (ui.day === ui.lastToday) ui.day = today(); ui.lastToday = today(); }
   renderNav();
@@ -41,6 +52,11 @@ function afterRender() {
   if (ui.focus) { const el = $(`[data-card="${ui.focus}"]`); ui.focus = ''; if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); } }
 }
 
+/**
+ * Barre de choix de période (semaine… tout) et de navigation.
+ *
+ * @returns {string} HTML.
+ */
 export function periodBar() {
   const { unit, anchor } = ui.per;
   const units = [['week', 'Semaine'], ['month', 'Mois'], ['quarter', 'Trimestre'], ['year', 'Année'], ['all', 'Tout']];

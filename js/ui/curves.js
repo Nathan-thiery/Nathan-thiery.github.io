@@ -16,18 +16,36 @@ export const CH = [
   ['dplus', p => `Dénivelé + par ${p}`], ['feel', () => 'Ressenti moyen'], ['rose', () => 'Jours d’entraînement'], ['dist', () => 'Séances réalisées']
 ];
 
+/**
+ * Contexte des graphiques de la page Courbes.
+ *
+ * @returns {Object} Période et séances sélectionnées.
+ */
 export function cx() {
   const { unit, anchor } = ui.per, [rs, re] = periodRange(unit, anchor);
   return { unit, rs, re, ss: db.sessions.filter(s => s.date >= rs && s.date <= re), buckets: makeBuckets(rs, re, unit), per: unit === 'week' ? 'jour' : 'semaine',
     dacts: db.activities.filter(a => a.type === 'distance'), pacts: db.activities.filter(a => a.type === 'perf') };
 }
 
+/**
+ * Contrôles d'un graphique de la page Courbes.
+ *
+ * @param {string} id - Identifiant du graphique.
+ * @returns {string} HTML.
+ */
 export function curveCtl(id) {
   if (id === 'km') return `<div class="btns"><button class="chipbtn" data-a="chartOpt" data-k="cumul" aria-pressed="${ui.chart.cumul}">Cumul</button><button class="chipbtn" data-a="chartOpt" data-k="planned" aria-pressed="${ui.chart.planned}">Prévu</button></div>`;
   if (id === 'load' && exoIndex().size) return `<div class="seg">${Object.entries(EXM).map(([k, n]) => `<button data-a="exMet" data-k="${k}" aria-pressed="${ui.ex.met === k}">${n}</button>`).join('')}</div>`;
   return '';
 }
 
+/**
+ * Contenu d'un graphique de la page Courbes.
+ *
+ * @param {string} id - Identifiant du graphique.
+ * @param {string} pid - Préfixe d'identifiant (page ou mini-page).
+ * @returns {string} HTML.
+ */
 export function curveBody(id, pid) {
   const { unit, rs, re, ss, buckets, per, dacts, pacts } = cx(), cid = pid + id;
   if (id === 'km') {
@@ -85,6 +103,11 @@ export function curveBody(id, pid) {
   return buildDist(rs, re, unit, ss);
 }
 
+/**
+ * Page Courbes.
+ *
+ * @returns {string} HTML de la page.
+ */
 export function pageCurves() {
   Object.keys(chartStore).forEach(k => delete chartStore[k]);
   const { per } = cx();
