@@ -2,7 +2,9 @@
 import { DOW, MS } from '../config.js';
 import { db } from '../state.js';
 import { nodata } from './blocks.js';
+import { dayModal } from './calendar.js';
 import { cx } from './curves.js';
+import { openModal } from './modal.js';
 import { $, $$ } from './dom.js';
 import { yScale } from '../utils/chart.js';
 import { addDays, dn, dow, fmt, makeBuckets, parse, shortDate } from '../utils/date.js';
@@ -77,7 +79,7 @@ export function bindCharts(root = document) {
     svg.addEventListener('click', e => {
       const best = near(e);
       if (e.pointerType === 'touch' && box._armed !== best) { box._armed = best; return; }
-      A.openDay({ dataset: { d: best } });
+      openModal(dayModal(best));
     });
   });
 }

@@ -46,7 +46,7 @@ export function pageCalendar() {
   return pageHead('Calendrier', 'Toutes tes séances, jour par jour') + bar + body;
 }
 
-function dayModal(d) {
+export function dayModal(d) {
   return {
     build() {
       const list = byDate().get(d) || [];
