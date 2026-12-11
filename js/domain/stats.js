@@ -30,6 +30,22 @@ export function pstats(rs, re) {
 }
 
 /**
+ * Valeur agrégée de séances pour chaque tranche de période (voir makeBuckets).
+ *
+ * @param {Array<{s: string, e: string}>} buckets - Tranches.
+ * @param {Session[]} list - Séances à agréger.
+ * @param {Function} fn - Valeur d'une séance.
+ * @param {'sum'|'max'} [agg] - Somme (par défaut) ou maximum.
+ * @returns {number[]} Une valeur par tranche (0 s'il n'y a rien).
+ */
+export function bucketVals(buckets, list, fn, agg = 'sum') {
+  return buckets.map(b => {
+    const vs = list.filter(s => s.date >= b.s && s.date <= b.e).map(fn);
+    return agg === 'max' ? Math.max(0, ...vs) : vs.reduce((t, v) => t + v, 0);
+  });
+}
+
+/**
  * Série de semaines consécutives avec au moins une séance validée.
  *
  * @returns {{cur: number, best: number, wk: Set<string>}} Série en cours, meilleure série et semaines actives (lundis).

@@ -163,9 +163,9 @@ main.static{height:100dvh;overflow:hidden;display:flex;flex-direction:column;pad
 .chgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,470px),1fr));gap:20px;align-items:start}
 .chart-h{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
 .chart-h .ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.chartbox,.distbox{position:relative;margin-top:2px}
-.chartbox svg,.distbox svg{width:100%;height:auto;display:block;touch-action:pan-y;overflow:visible}
-.chartbox text,.distbox text{fill:var(--mute);font-size:14px;font-family:var(--font)}
+.chartbox,.distbox,.barbox{position:relative;margin-top:2px}
+.chartbox svg,.distbox svg,.barbox svg{width:100%;height:auto;display:block;touch-action:pan-y;overflow:visible}
+.chartbox text,.distbox text,.barbox text{fill:var(--mute);font-size:14px;font-family:var(--font)}
 .chartbox .today-tx,.distbox .today-tx,.barbox .today-tx{fill:#FF4D4F;font-size:11px;letter-spacing:.04em}
 .chartbox path.ln{filter:drop-shadow(0 0 5px var(--c))}
 .tip{position:absolute;top:0;transform:translateX(-50%);background:rgba(24,15,11,.94);border:1px solid rgba(255,160,110,.35);border-radius:14px;padding:8px 11px;font-size:13px;pointer-events:none;white-space:nowrap;z-index:2;box-shadow:0 12px 30px -8px #000}

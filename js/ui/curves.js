@@ -2,9 +2,9 @@
 import { DOWL, EXM } from '../config.js';
 import { act, db, sportOf, ui } from '../state.js';
 import { periodRange } from '../domain/period.js';
-import { bucketPts, exoIndex, exoKg, weekdayCounts } from '../domain/stats.js';
+import { bucketPts, bucketVals, exoIndex, exoKg, weekdayCounts } from '../domain/stats.js';
 import { nodata } from './blocks.js';
-import { buildDist, chartStore, lineChart } from './charts.js';
+import { barChart, barStore, buildDist, chartStore, lineChart } from './charts.js';
 import { IC } from './icons.js';
 import { pageHead, periodBar, render } from './layout.js';
 import { roseSvg } from './svg.js';
@@ -12,7 +12,7 @@ import { makeBuckets } from '../utils/date.js';
 import { esc, fmtClock, nf } from '../utils/format.js';
 
 export const CH = [
-  ['km', p => `Kilomètres par ${p}`], ['pace', () => 'Allure par sortie'], ['load', () => 'Progression des charges'], ['vol', p => `Volume soulevé par ${p}`],
+  ['km', p => `Kilomètres par ${p}`], ['pace', p => `Allure moyenne par ${p} (course)`], ['load', () => 'Progression des charges'], ['vol', p => `Volume soulevé par ${p}`],
   ['dplus', p => `Dénivelé + par ${p}`], ['feel', () => 'Ressenti moyen'], ['rose', () => 'Jours d’entraînement'], ['dist', () => 'Séances réalisées']
 ];
 
@@ -60,34 +60,32 @@ export function curveBody(id, pid) {
     return lineChart(cid, { rs, re, series, fmt: v => nf(Math.round(v * 10) / 10) + ' km', label: `Kilomètres par ${per}` }) || nodata('Aucun kilomètre enregistré sur cette période.');
   }
   if (id === 'pace') {
-    const series = ract.map(a => {
-      const by = new Map();
-      ss.filter(s => s.done && s.actId === a.id && s.result && s.result.km && s.result.time).forEach(s => { const o = by.get(s.date) || { k: 0, t: 0 }; o.k += s.result.km; o.t += s.result.time; by.set(s.date, o); });
-      return { name: a.name, color: a.color, pts: [...by].map(([d, o]) => ({ d, v: o.t / o.k })) };
-    });
-    const ch = lineChart(cid, { rs, re, series, zero: false, fmt: v => fmtClock(v) + ' /km', label: 'Allure par sortie' });
-    return ch ? ch + '<p class="hint" style="margin-top:8px">Plus la courbe descend, plus tu vas vite.</p>' : nodata('Aucune sortie de course à pied avec distance et temps sur cette période.');
+    const series = ract.map(a => ({ name: a.name, color: a.color, vals: buckets.map(b => {
+      const m = ss.filter(x => x.done && x.actId === a.id && x.date >= b.s && x.date <= b.e && x.result && x.result.km && x.result.time);
+      const k = m.reduce((t, x) => t + x.result.km, 0);
+      return k ? m.reduce((t, x) => t + x.result.time, 0) / k : 0;
+    }) }));
+    const ch = barChart(cid, { buckets, series, fmt: v => fmtClock(v) + ' /km', label: `Allure moyenne par ${per}` });
+    return ch ? ch + '<p class="hint" style="margin-top:8px">Course à pied uniquement. Plus la barre est basse, plus tu vas vite.</p>' : nodata('Aucune sortie de course à pied avec distance et temps sur cette période.');
   }
   if (id === 'load') {
     const idx = exoIndex();
     if (!idx.size) return nodata('Aucune charge enregistrée. Renseigne un exercice avec sa charge en validant une séance « Perf / exos ».');
     const keys = [...idx.keys()].sort((a, b) => idx.get(b).rows.length - idx.get(a).rows.length);
-    const key = idx.has(ui.ex.key) ? ui.ex.key : keys[0], ex = idx.get(key), met = ui.ex.met, by = new Map();
-    ex.rows.filter(r => r.date >= rs && r.date <= re).forEach(r => {
-      const v = met === 'vol' ? exoKg(r.e) : met === 'rm' ? r.e.k * (1 + (r.e.r || 1) / 30) : r.e.k;
-      by.set(r.date, met === 'vol' ? (by.get(r.date) || 0) + v : Math.max(by.get(r.date) || 0, v));
-    });
-    const chart = lineChart(cid, { rs, re, series: [{ name: ex.name, color: act(ex.rows[0].actId).color, pts: [...by].map(([d, v]) => ({ d, v })) }], zero: met === 'vol', fmt: v => nf(Math.round(v * 10) / 10) + ' kg', label: `${EXM[met]} pour ${ex.name}` }) || nodata('Aucune donnée pour cet exercice sur cette période.');
+    const key = idx.has(ui.ex.key) ? ui.ex.key : keys[0], ex = idx.get(key), met = ui.ex.met;
+    const rows = ex.rows.filter(r => r.date >= rs && r.date <= re), color = act(ex.rows[0].actId).color;
+    const val = r => met === 'vol' ? exoKg(r.e) : met === 'rm' ? r.e.k * (1 + (r.e.r || 1) / 30) : r.e.k;
+    const chart = barChart(cid, { buckets, stacked: false, series: [{ name: ex.name, color, vals: bucketVals(buckets, rows, val, met === 'vol' ? 'sum' : 'max') }], fmt: v => nf(Math.round(v * 10) / 10) + ' kg', label: `${EXM[met]} pour ${ex.name}` }) || nodata('Aucune donnée pour cet exercice sur cette période.');
     return `<div class="exsel">${keys.map(k => `<button class="chipbtn" data-a="exSel" data-k="${esc(k)}" aria-pressed="${k === key}">${esc(idx.get(k).name)}</button>`).join('')}</div>${chart}${met === 'rm' ? '<p class="hint" style="margin-top:8px">Estimation de la charge maximale sur 1 répétition (formule d’Epley).</p>' : ''}`;
   }
   if (id === 'vol') {
     const exoSum = s => ((s.result && s.result.exos) || []).reduce((t, e) => t + exoKg(e), 0);
-    const series = pacts.map(a => ({ name: a.name, color: a.color, pts: bucketPts(buckets, db.sessions.filter(s => s.done && s.actId === a.id), exoSum, false, true) })).filter(s => s.pts.some(p => p.v));
-    return lineChart(cid, { rs, re, series, fmt: v => nf(Math.round(v)) + ' kg', label: `Volume soulevé par ${per}` }) || nodata('Aucune charge soulevée sur cette période.');
+    const series = pacts.map(a => ({ name: a.name, color: a.color, vals: bucketVals(buckets, db.sessions.filter(s => s.done && s.actId === a.id), exoSum) }));
+    return barChart(cid, { buckets, stacked: true, series, fmt: v => nf(Math.round(v)) + ' kg', label: `Volume soulevé par ${per}` }) || nodata('Aucune charge soulevée sur cette période.');
   }
   if (id === 'dplus') {
-    const series = dacts.map(a => ({ name: a.name, color: a.color, pts: bucketPts(buckets, db.sessions.filter(s => s.done && s.actId === a.id), s => (s.result && s.result.dplus) || 0, false, true) })).filter(s => s.pts.some(p => p.v));
-    return lineChart(cid, { rs, re, series, fmt: v => nf(Math.round(v)) + ' m', label: `Dénivelé positif par ${per}` }) || nodata('Aucun dénivelé enregistré sur cette période.');
+    const series = dacts.map(a => ({ name: a.name, color: a.color, vals: bucketVals(buckets, db.sessions.filter(s => s.done && s.actId === a.id), s => (s.result && s.result.dplus) || 0) }));
+    return barChart(cid, { buckets, stacked: true, series, fmt: v => nf(Math.round(v)) + ' m', label: `Dénivelé positif par ${per}` }) || nodata('Aucun dénivelé enregistré sur cette période.');
   }
   if (id === 'feel') {
     const fp = [];
@@ -110,6 +108,7 @@ export function curveBody(id, pid) {
  */
 export function pageCurves() {
   Object.keys(chartStore).forEach(k => delete chartStore[k]);
+  Object.keys(barStore).forEach(k => delete barStore[k]);
   const { per } = cx();
   return pageHead('Courbes', 'L’évolution de tes activités') + periodBar() + `<div class="chgrid">${CH.map(([id, t]) =>
     `<section class="card" data-card="${id}"><div class="chart-h"><h2>${t(per)}</h2><div class="ctl">${curveCtl(id)}<button class="icon-btn sm" data-a="detail" data-k="chart" data-v="${id}" aria-label="Explorer : ${esc(t(per))}">${IC.expand}</button></div></div>${curveBody(id, '')}</section>`).join('')}</div>`;

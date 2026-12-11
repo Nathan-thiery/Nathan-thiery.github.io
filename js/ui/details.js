@@ -5,7 +5,7 @@ import { periodLabel, periodRange } from '../domain/period.js';
 import { avgGap, exoIndex, exoKg, pstats, sessSummary, streak, weekdayCounts } from '../domain/stats.js';
 import { fm, gapTxt, goBtn, KP, nodata, SEC, shortY, TBL, TR } from './blocks.js';
 import { actRow } from './cards.js';
-import { bindCharts, bindDist, chartStore } from './charts.js';
+import { bindBars, bindCharts, bindDist, chartStore } from './charts.js';
 import { CH, curveBody, curveCtl, cx } from './curves.js';
 import { IC } from './icons.js';
 import { openModal } from './modal.js';
@@ -148,7 +148,7 @@ function detailSpec(k, v) {
     if (st) stats = SEC('Chiffres clés de la courbe', TBL('1.4fr 1fr 1fr 1fr 1fr', ['Série', 'Min', 'Max', 'Moyenne', 'Évolution'], st.series.filter(s => !s.dashed).map(s => {
       const vs = s.pts.map(p => p.v), a = vs[0], b = vs[vs.length - 1], ev = vs.length > 1 && a ? Math.round((b - a) / Math.abs(a) * 100) : null;
       return TR([`<i class="dot" style="--c:${s.color}"></i> ${esc(s.name)}`, st.fmt(Math.min(...vs)), st.fmt(Math.max(...vs)), st.fmt(vs.reduce((t, x) => t + x, 0) / vs.length), ev == null ? '–' : `${ev > 0 ? '↗ +' : ev < 0 ? '↘ −' : ''}${Math.abs(ev)} %`]);
-    }))) + '<p class="hint">Touche un point de la courbe pour ouvrir le jour correspondant.</p>';
+    }))) + `<p class="hint">${st.bar ? 'Survole ou touche une barre pour voir le détail.' : 'Touche un point de la courbe pour ouvrir le jour correspondant.'}</p>`;
     return { t: meta[1](cx().per), s: lbl, ic: 'curves', body: `<div class="ctl chart-h" style="justify-content:flex-start">${curveCtl(v)}</div><div class="pbox">${body}</div>${stats}`,
       foot: goBtn('Voir les chiffres', 'data-p="stats"') + goBtn('Ouvrir dans Courbes', `data-p="curves" data-f="${v}"`, 'pri') };
   }
@@ -161,7 +161,7 @@ function detailModal(k, v) {
       const d = detailSpec(k, v);
       return `<div class="mh"><div class="gl">${IC[d.ic] || IC.stats}</div><div><h2>${esc(d.t)}</h2><p>${esc(d.s)}</p></div><button class="icon-btn" data-a="close" aria-label="Fermer">${IC.x}</button></div>${d.body}${d.foot ? `<div class="mfoot">${d.foot}</div>` : ''}`;
     },
-    mount(sheet) { bindCharts(sheet); bindDist(sheet); }
+    mount(sheet) { bindCharts(sheet); bindDist(sheet); bindBars(sheet); }
   };
 }
 

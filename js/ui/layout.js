@@ -3,7 +3,7 @@ import { PAGES } from '../config.js';
 import { ui } from '../state.js';
 import { periodLabel, periodRange } from '../domain/period.js';
 import { pageCalendar } from './calendar.js';
-import { bindCharts, bindDist } from './charts.js';
+import { bindBars, bindCharts, bindDist } from './charts.js';
 import { pageCurves } from './curves.js';
 import { $, $$ } from './dom.js';
 import { chevL, chevR, IC } from './icons.js';
@@ -49,6 +49,7 @@ function afterRender() {
   $$('.planform').forEach(updatePreview);
   bindCharts($('#view'));
   bindDist($('#view'));
+  bindBars($('#view'));
   if (ui.focus) { const el = $(`[data-card="${ui.focus}"]`); ui.focus = ''; if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); } }
 }
 
